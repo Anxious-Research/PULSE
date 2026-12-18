@@ -387,6 +387,7 @@ declare global {
       setTranslucency?: (payload: TranslucencyState) => void
       setKeepAwake?: (on: boolean) => void
       minimizeToTray?: {
+        onLife?: (callback: () => void) => () => void
         get: () => Promise<{ enabled: boolean; available: boolean }>
         set: (on: boolean) => Promise<{ enabled: boolean; available: boolean }>
         onChanged: (callback: (status: { enabled: boolean; available: boolean }) => void) => () => void

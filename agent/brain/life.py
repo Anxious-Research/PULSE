@@ -70,6 +70,8 @@ def review_if_due(now=None):
 
 
 def snapshot():
+    from .life_work import read
+    from .life_journal import health
     from cron.scheduler_ownership import live_gateway_ticking, owns_cron_tick_for
     from .outcomes import list_procedures
     from .user_model import current_model
@@ -84,7 +86,7 @@ def snapshot():
     procedures = [dict(goal=p.goal, successes=p.success_count, failures=p.failure_count,
                        status=p.status) for p in list_procedures(vault)] if vault else []
     log = _review_log()
-    return dict(brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
+    return dict(work=read(), encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
                 history=log.get("history", []), jobs=jobs, intentions=intentions,
                 gateway=bool(owns_cron_tick_for() or live_gateway_ticking()),
                 facts=facts, projects=[p["title"] for p in model.projects] if model else [],
@@ -96,11 +98,17 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     flag, _ = _paths()
-    if action == "enable":
-        flag.parent.mkdir(mode=0o700, exist_ok=True)
-        flag.touch(mode=0o600)
-    elif action == "pause":
-        flag.unlink(missing_ok=True)
+    if action in ("durable", "volatile"):
+        path = flag.parent / "durable"
+        if action == "durable":
+            path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            path.touch(mode=0o600)
+        else:
+            path.unlink(missing_ok=True)
+    elif action in ("enable", "pause", "assign", "watch", "unwatch", "retry",
+                    "monitor", "forget_project", "watch_continuous", "cancel_work", "clear", "useful", "missed"):
+        from .life_work import change as change_work
+        change_work(action, node_id, value)
     else:
         vault, _ = _source()
         if not vault:
@@ -119,3 +127,68 @@ def change(action, node_id="", value=""):
         else:
             raise ValueError("Invalid action or stale record")
     return {"ok": True}
+
+
+def schedule_pass():
+    """Run short local checks on the tick. Inference never holds the cron lock."""
+    import logging
+    from .life_journal import recover
+
+    root = get_pulse_home() / "life"
+    if not root.is_dir():
+        return
+    logger = logging.getLogger(__name__)
+    try:
+        recover()
+    except Exception:
+        logger.warning("Memory recovery incomplete", exc_info=True)
+    review_if_due()
+    if not (root / "enabled").exists():
+        return
+    from .life_work import read
+    state = read()
+    project = state.get("project")
+    if (project and not 0 <= time.time() - project["checked"] < 300) or state.get("continuous"):
+        start_work()
+        return
+    if state.get("watch", 0) <= time.time() and not any(
+            i["status"] in ("queued", "working") for i in state["items"]):
+        return
+
+    start_work()
+
+
+def start_work():
+    """An explicit brief can start immediately, even before the next profile tick."""
+    import contextvars
+    import logging
+    import threading
+    from .life_work import work_once
+
+    logger = logging.getLogger(__name__)
+
+    def run():
+        try:
+            work_once()
+        except Exception:
+            logger.warning("Local drafting unavailable", exc_info=True)
+
+    threading.Thread(target=contextvars.copy_context().run, args=(run,), name="pulse-life", daemon=True).start()
+
+
+def presence():
+    """Cheap home/menu read. No vault scans or conversation data."""
+    from .life_work import read
+    from agent.estop import is_engaged
+
+    enabled = _paths()[0].exists()
+    if not enabled:
+        return {"enabled": False}
+    state = read()
+    history = _review_log().get("history", [])
+    states = [item["status"] for item in state["items"]]
+    return dict(enabled=True, paused=is_engaged(), ready=states.count("review"),
+                working="working" in states, queued=states.count("queued"),
+                blocked=states.count("blocked"), watching=bool(state.get("project") or state.get("continuous") or state["watch"] > time.time()),
+                projectIssue=bool(state.get("project") and not state["project"]["ok"]),
+                last=history[0]["summary"] if history else None)

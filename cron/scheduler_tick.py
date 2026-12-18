@@ -61,8 +61,8 @@ def _tick_admitted(
 
         # Respect the existing profile, pause, ownership and drain gates.
         try:
-            from agent.brain.life import review_if_due
-            review_if_due()
+            from agent.brain.life import schedule_pass
+            schedule_pass()
         except Exception:
             _sched.logger.warning("Life review unavailable", exc_info=True)
 

@@ -20,6 +20,7 @@ interface Options {
 export function createMinimizeToTray(options: Options) {
   let enabled = false
   let quitting = false
+  let primary: BrowserWindow | undefined
   let tray: Tray | null = null
   let stopWatchingHost: (() => void) | undefined
   let dockHidden = false
@@ -185,6 +186,17 @@ export function createMinimizeToTray(options: Options) {
         tray.setContextMenu(
           Menu.buildFromTemplate([
             { label: 'Show PULSE', click: restore },
+            ...(process.platform === 'darwin'
+              ? [
+                  {
+                    label: 'Life & background work',
+                    click: () => {
+                      restore()
+                      if (primary && !primary.isDestroyed()) primary.webContents.send('pulse:show-life')
+                    }
+                  }
+                ]
+              : []),
             { type: 'separator' },
             // Do not bypass the ordinary active-work confirmation or teardown.
             { label: 'Quit PULSE', click: () => app.quit() }
@@ -257,6 +269,7 @@ export function createMinimizeToTray(options: Options) {
     })
 
     if (closeToTray) {
+      primary = win
       win.on('close', event => {
         if (hide()) {
           event.preventDefault()

@@ -529,7 +529,7 @@ def brain_status(agent: Any = None) -> Dict[str, Any]:
 # One ordered worker owns vault writes. A burst of quick turns queues behind it rather than
 # stacking concurrent writers or dropping newer turns.
 _encode_lock = threading.Lock()
-_encode_queue: Deque[Tuple[Any, str, str, str]] = deque()
+_encode_queue: Deque[Tuple[Any, ...]] = deque()
 _encode_state: Dict[str, Any] = {"running": False, "since_consolidate": 0, "since_reflect": 0}
 _legacy_migrated: set = set()
 
@@ -727,7 +727,9 @@ def brain_reflect(
 
 def _process_encode_task(agent: Any, user_text: str, assistant_text: str, session_id: str) -> None:
     """Encode one completed turn and run scheduled cognition passes."""
-    brain_encode_turn(agent, user_text, assistant_text, session_id=session_id)
+    report = brain_encode_turn(agent, user_text, assistant_text, session_id=session_id)
+    if report and report.get("encode") in ("failed", "no vault"):
+        raise RuntimeError("Memory write unavailable")
     settings = resolve_settings(agent)
     with _encode_lock:
         _encode_state["since_consolidate"] += 1
@@ -752,10 +754,15 @@ def _encode_worker() -> None:
             if not _encode_queue:
                 _encode_state["running"] = False
                 return
-            agent, user_text, assistant_text, session_id = _encode_queue.popleft()
+            agent, user_text, assistant_text, session_id, context, receipt = _encode_queue.popleft()
 
         try:
-            _process_encode_task(agent, user_text, assistant_text, session_id)
+            if receipt is not None:
+                from .life_journal import consume
+                context.run(consume, receipt, lambda data: _process_encode_task(
+                    agent, data["user"], data["assistant"], data["session"]))
+            else:
+                context.run(_process_encode_task, agent, user_text, assistant_text, session_id)
         except Exception:
             logger.debug("brain encode worker failed", exc_info=True)
 
@@ -765,11 +772,20 @@ def brain_encode_turn_async(
 ) -> bool:
     """Turn-end entry point (§3.1). Returns whether a pass was scheduled.
 
-    Never blocks the caller and never raises: this runs *after* a reply has been sent, so a
-    failure here must be invisible to the user. A single worker drains the queue in order.
+    After reply delivery, optionally persist a receipt before returning. Encoding
+    stays asynchronous. Each queued item carries its own profile context.
     """
+    import contextvars
+    receipt = None
+    try:
+        from .life_journal import stage
+        settings = resolve_settings(agent)
+        if settings.enabled and settings.encode_enabled and user_text.strip():
+            receipt = stage(user_text, assistant_text, session_id)
+    except Exception:
+        logger.warning("Memory receipt unavailable; using in-process queue", exc_info=True)
     with _encode_lock:
-        _encode_queue.append((agent, user_text, assistant_text, session_id))
+        _encode_queue.append((agent, user_text, assistant_text, session_id, contextvars.copy_context(), receipt))
         if _encode_state["running"]:
             return True
         _encode_state["running"] = True

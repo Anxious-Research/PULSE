@@ -270,7 +270,13 @@ test('opt-in minimize and primary Close preserve windows while explicit Quit sti
   peer.close()
   expect(peer.destroyed).toBe(true)
   main.minimize()
-  native.trays[0].menu[2].click()
+  const byLabel = (label: string) => native.trays[0].menu.find((item: {label?: string}) => item.label === label)
+  if (process.platform === 'darwin') {
+    byLabel('Life & background work').click()
+    expect(main.webContents.send).toHaveBeenCalledWith('pulse:show-life')
+    main.minimize()
+  }
+  byLabel('Quit PULSE').click()
   expect(native.app.quit).toHaveBeenCalledOnce()
   // A cancelled guard doesn't call beginQuit; hide remains enabled.
   controller.restore()

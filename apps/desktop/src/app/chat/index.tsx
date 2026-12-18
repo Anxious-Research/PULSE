@@ -72,7 +72,6 @@ import type { ChatBarState } from './composer/types'
 import { useHistoryWindow } from './history-window'
 import { type DroppedFile, partitionDroppedFiles } from './hooks/use-composer-actions'
 import { type DragKind, useFileDropZone } from './hooks/use-file-drop-zone'
-import { LifeIntro } from '../starmap/life'
 import { shouldShowIntro } from './intro-visibility'
 import { ProfileTag } from './profile-tag'
 import { ResumeExhaustedOverlay } from './resume-exhausted-overlay'
@@ -828,7 +827,6 @@ const ChatViewContent = memo(function ChatViewContent({
           stalling to timeout. */}
       <PromptOverlays sessionId={activeSessionId} />
 
-      {showIntro && !guideOpening && <LifeIntro />}
       <ChatRuntimeBoundary
         busy={busy}
         onCancel={haltRun}

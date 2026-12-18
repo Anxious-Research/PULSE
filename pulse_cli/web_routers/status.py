@@ -920,12 +920,22 @@ async def brain_life(profile: Optional[str] = None):
 
 @router.post("/api/brain/life")
 async def change_brain_life(body: Dict[str, str], profile: Optional[str] = None):
-    from agent.brain.life import change
+    from agent.brain.life import change, start_work
 
     def apply():
         try:
-            return change(body.get("action"), body.get("id", ""), body.get("value", ""))
+            result = change(body.get("action"), body.get("id", ""), body.get("value", ""))
+            if body.get("action") in ("assign", "retry", "watch", "watch_continuous"):
+                start_work()
+            return result
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return await scoped_to_thread(destructive_profile(profile, "Life"), apply)
+
+
+@router.get("/api/brain/life/presence")
+async def brain_life_presence(profile: Optional[str] = None):
+    from agent.brain.life import presence
+
+    return await scoped_to_thread(profile, presence)

@@ -1,0 +1,646 @@
+import { useStore } from '@nanostores/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Activity, ArrowUpRight, CalendarClock, Check, CirclePause, Feather, Play, RefreshCw } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
+import { useNavigate } from 'react-router'
+
+import { pickProjectFolder } from '@/store/projects'
+import { ambientOwnerConnectionId, $apiRequestScope, capabilityScoped, pulseApi } from '@/api/client'
+import { CRON_ROUTE, STARMAP_ROUTE, LIFE_ROUTE } from '@/app/routes'
+import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
+import { Panel } from '@/app/overlays/panel'
+import { Button } from '@/components/ui/button'
+
+type Summary = { failed: number; due: number; pending: number; scheduled: number }
+type Draft = {
+  id: string
+  text: string
+  status: string
+  model: string
+  created: number
+  output?: string
+  method?: string
+  reason?: string
+  rating?: string
+}
+type Life = {
+  work: {
+    project?: { path: string; checked: number; report: string; ok: boolean }
+    continuous?: boolean
+    model: string
+    items: Draft[]
+    watch: number
+    log: { text: string; at: number }[]
+    calls: number[]
+  }
+  encoding: { pending: number; uncertain: number; durable: boolean }
+  brain: string
+  enabled: boolean
+  gateway: boolean
+  checked: number | null
+  history: { at: number; summary: Summary }[]
+  summary: Summary
+  jobs: { name: string; status: string; enabled: boolean; last: string | null; next: string | null }[]
+  intentions: { id: string; text: string; state: string; due: number | null }[]
+  facts: { id: string; content: string; scope: string; source: string; kind: string; confidence: number }[]
+  projects: string[]
+  procedures: { goal: string; successes: number; failures: number; status: string }[]
+}
+
+function useLife(live = false) {
+  const scope = useStore($apiRequestScope)
+  const request = {
+    ...capabilityScoped(scope),
+    path: '/api/brain/life?profile=' + encodeURIComponent(scope.profile || 'default')
+  }
+  const query = useQuery({
+    queryKey: ['pulse-life', scope.connectionId, scope.profile],
+    queryFn: () => pulseApi<Life>(request),
+    staleTime: 15000,
+    refetchInterval: live
+      ? q => (q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ? 8000 : 60000)
+      : false,
+    retry: false
+  })
+  const cache = useQueryClient()
+  const change = useMutation({
+    mutationFn: (body: Record<string, string>) => pulseApi({ ...request, method: 'POST', body }),
+    onSuccess: async () => {
+      await Promise.all([
+        query.refetch(),
+        cache.invalidateQueries({ queryKey: ['life-presence', scope.connectionId, scope.profile] })
+      ])
+    }
+  })
+  return { query, change }
+}
+
+const date = (n: number | null) => (n ? new Date(n * 1000).toLocaleString() : '—')
+function headline(s: Summary) {
+  return s.failed || s.due
+    ? [s.failed && s.failed + ' failed jobs', s.due && s.due + ' due reminders'].filter(Boolean).join(' · ')
+    : s.pending + ' open commitments · ' + s.scheduled + ' scheduled jobs'
+}
+
+type Presence = {
+  enabled: boolean
+  paused: boolean
+  ready: number
+  working: boolean
+  queued: number
+  blocked: number
+  watching: boolean
+  projectIssue?: boolean
+  last: Summary | null
+}
+
+export function LifeIntro({ children }: { children: ReactNode }) {
+  const scope = useStore($apiRequestScope)
+  const navigate = useNavigate()
+  const { data: d, isError } = useQuery({
+    queryKey: ['life-presence', scope.connectionId, scope.profile],
+    queryFn: () =>
+      pulseApi<Presence>({
+        ...capabilityScoped(scope),
+        path: '/api/brain/life/presence?profile=' + encodeURIComponent(scope.profile || 'default')
+      }),
+    refetchInterval: q => (q.state.data?.enabled ? 30000 : false),
+    retry: false
+  })
+  if (!d?.enabled || isError) return <>{children}</>
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const status = d.paused
+    ? 'Paused'
+    : d.working
+      ? 'Drafting'
+      : d.watching
+        ? 'Observing'
+        : d.queued
+          ? 'Queued'
+          : 'Available'
+  const available = d.ready
+    ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
+    : d.projectIssue
+      ? 'Your project check needs attention.'
+      : d.blocked
+        ? 'A task needs your attention.'
+        : d.last
+          ? headline(d.last)
+          : 'What would you like to work on?'
+  return (
+    <div className="flex w-full max-w-xl flex-col items-center gap-3 py-6 text-center">
+      <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground">
+        <Activity size={17} /> PULSE <span className="font-normal tracking-normal">· {status}</span>
+      </div>
+      <h1 className="text-3xl font-semibold tracking-tight">{greeting}.</h1>
+      <p className="text-sm text-muted-foreground">{available}</p>
+      <div className="mt-2 flex gap-2">
+        <Button size="sm" variant="outline" onClick={() => navigate(LIFE_ROUTE)}>
+          Open Life <ArrowUpRight size={13} />
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate(STARMAP_ROUTE)}>
+          Memory graph
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export function LifePanel({ onClose }: { onClose: () => void }) {
+  const scope = useStore($apiRequestScope)
+  return (
+    <Panel closeLabel="Close Life" onClose={onClose}>
+      <LifeView key={JSON.stringify(scope)} />
+    </Panel>
+  )
+}
+
+function LifeView() {
+  const { query, change } = useLife(true)
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState('')
+  const [value, setValue] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [tab, setTab] = useState('Today')
+  const [brief, setBrief] = useState('')
+  const [folder, setFolder] = useState('')
+  const [pickerError, setPickerError] = useState(false)
+  const [compose, setCompose] = useState(false)
+  const [model, setModel] = useState('qwen3.5:0.8b')
+  const data = query.data
+  if (query.isError || (data && !data.work))
+    return (
+      <div className="p-6">
+        Life needs a matching PULSE backend. Check the connection and update both parts.{' '}
+        <Button onClick={() => void query.refetch()}>Retry</Button>
+      </div>
+    )
+  if (!data) return <p className="p-6">Reading your local activity…</p>
+  const { summary, work, enabled, encoding } = data
+  const box = 'py-4 space-y-3 min-w-0 break-words [&>h2]:font-semibold [&>h2]:text-base'
+  const row = 'border-t border-current/10 py-3 text-sm whitespace-pre-wrap'
+  const hint = 'text-xs leading-5 text-muted-foreground'
+  const busy = change.isPending
+  const watch = work.continuous || work.watch > Date.now() / 1000
+  const ready = work.items.filter(i => i.status === 'review').length
+  const running = work.items.find(i => i.status === 'working')
+  const active = work.items.some(i => i.status === 'queued')
+  const state = !enabled
+    ? 'Paused'
+    : running
+      ? 'Drafting'
+      : active
+        ? 'Queued'
+        : watch || work.project
+          ? 'Observing'
+          : 'Available'
+  const send = (action: string, id = '', value = '') => change.mutate({ action, id, value })
+  const tabs = ['Today', 'Projects', 'Brain', 'Timeline', 'Controls']
+  return (
+    <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col text-foreground">
+      <header className="flex items-center gap-3 pb-4">
+        <Activity size={18} />
+        <span className="text-lg font-semibold tracking-tight">Life</span>
+        <span className={hint}>{state}</span>
+        <div className="flex-1" />
+        <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
+          <RefreshCw size={14} />
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => send(enabled ? 'pause' : 'enable')}>
+          {enabled ? <CirclePause size={14} /> : <Play size={14} />}
+          {enabled ? 'Pause Life' : 'Enable Life'}
+        </Button>
+      </header>
+      <nav className="flex gap-5 overflow-x-auto border-b border-current/10">
+        {tabs.map(t => (
+          <button
+            key={t}
+            className={
+              'shrink-0 border-b-2 pb-2 text-sm ' +
+              (tab === t
+                ? 'border-current font-medium'
+                : 'border-transparent text-muted-foreground hover:text-foreground')
+            }
+            aria-pressed={tab === t}
+            onClick={() => setTab(t)}
+          >
+            {t}
+          </button>
+        ))}
+      </nav>
+      {change.isError && (
+        <p role="alert" className="py-3 text-sm">
+          Could not confirm that change. Refresh and check your permissions or Brain settings.
+        </p>
+      )}
+      <div className="min-h-0 flex-1 overflow-y-auto pb-4 pr-2" key={tab}>
+        {tab === 'Today' && (
+          <>
+            <div className="pb-4 pt-6">
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {ready
+                  ? ready === 1
+                    ? 'One draft is ready'
+                    : ready + ' drafts are ready'
+                  : running
+                    ? 'Working on your brief'
+                    : !enabled
+                      ? 'What can I take off your plate?'
+                      : active
+                        ? 'Waiting for the next check'
+                        : 'Ready when you need me'}
+              </h1>
+              <button
+                className="mt-2 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
+                onClick={() => setTab('Projects')}
+              >
+                <CalendarClock size={14} />
+                {headline(summary)}
+                <ArrowUpRight size={13} />
+              </button>
+            </div>
+            {work.project && (
+              <button className="mb-5 block text-left text-sm hover:underline" onClick={() => setTab('Projects')}>
+                {work.project.report} <ArrowUpRight className="inline" size={13} />
+              </button>
+            )}
+            {ready > 0 && (
+              <Button size="sm" variant="outline" onClick={() => setCompose(!compose)}>
+                {compose ? 'Hide editor' : 'New brief'}
+              </Button>
+            )}
+            {(ready === 0 || compose) && (
+              <>
+                <div className="rounded-xl border border-current/15 bg-current/[.025] p-4">
+                  <label htmlFor="brief" className="flex items-center gap-2 text-sm font-medium">
+                    <Feather size={15} />
+                    Leave a brief
+                  </label>
+                  <textarea
+                    className="mt-3 w-full resize-none bg-transparent text-sm leading-6 outline-none"
+                    id="brief"
+                    rows={3}
+                    maxLength={1600}
+                    placeholder="Draft a launch plan for my Mac app. Include offline use and recovery…"
+                    value={brief}
+                    onChange={e => setBrief(e.target.value)}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <select
+                      aria-label="Local Ollama model"
+                      className="rounded-md border border-current/10 bg-transparent px-2 py-1 text-xs"
+                      value={model}
+                      onChange={e => setModel(e.target.value)}
+                    >
+                      {['qwen3.5:0.8b', 'qwen3.5:4b', 'qwen3:0.6b'].map(m => (
+                        <option key={m} value={m}>
+                          {m} · Local
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      disabled={busy || !brief.trim()}
+                      onClick={() => {
+                        if (!enabled) {
+                          send('enable')
+                          return
+                        }
+                        change.mutate(
+                          { action: 'assign', id: model, value: brief },
+                          {
+                            onSuccess: () => {
+                              setBrief('')
+                              setCompose(false)
+                            }
+                          }
+                        )
+                      }}
+                    >
+                      {enabled ? 'Queue draft' : 'Enable Life first'}
+                    </Button>
+                  </div>
+                </div>
+                <p className={'mt-2 ' + hint}>
+                  Ollama on this Mac · Drafts only. No file edits or messages.{' '}
+                  {data.gateway ? 'Gateway scheduler detected.' : 'Keep PULSE open. No background gateway confirmed.'}
+                </p>
+              </>
+            )}
+            {work.items.map(i => (
+              <article key={i.id} className={'mt-4 space-y-3 ' + row}>
+                <p className={hint}>
+                  {date(i.created)} · {i.model} · {i.rating || i.status}
+                </p>
+                <h3 className="break-words font-medium">{i.text}</h3>
+                {i.output && (
+                  <div className="space-y-3 rounded-xl border border-current/10 p-4">
+                    <p className={hint}>Local draft · Not independently verified</p>
+                    <div className="select-text break-words leading-6">
+                      {i.output.replace(/\*\*([^*]+)\*\*/g, '$1')}
+                    </div>
+                    <p className={hint}>Your rating helps select the approach for future drafts.</p>
+                  </div>
+                )}
+                {i.reason && <p className={hint}>{i.reason}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {i.status === 'review' && (
+                    <>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => send('useful', i.id)}>
+                        <Check size={13} />
+                        Useful
+                      </Button>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => send('missed', i.id)}>
+                        Needs work
+                      </Button>
+                    </>
+                  )}
+                  {i.status === 'blocked' && (
+                    <Button size="sm" disabled={busy} onClick={() => send('retry', i.id)}>
+                      Retry
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm === i.id) send('cancel_work', i.id)
+                      else setConfirm(i.id)
+                    }}
+                  >
+                    {confirm === i.id ? 'Confirm removal' : 'Remove'}
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </>
+        )}
+        {tab === 'Projects' && (
+          <>
+            <section className={box}>
+              <h2>Project check</h2>
+              {work.project ? (
+                <>
+                  <p className="text-sm">{work.project.path}</p>
+                  <p className="text-sm">{work.project.report}</p>
+                  <p className={hint}>
+                    Last checked {date(work.project.checked)} ·{' '}
+                    {enabled ? 'Checks every five minutes while active' : 'Paused'}
+                  </p>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => send('forget_project')}>
+                    Stop and forget folder
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <p className={hint}>
+                    Check whether README.md and TESTPLAN.md exist and are nonempty in one folder every five minutes
+                    until stopped. Only file metadata is checked. No content is opened or changed.
+                  </p>
+                  {ambientOwnerConnectionId() === 'local' ? (
+                    <>
+                      {folder && <p className="text-sm">{folder}</p>}
+                      {pickerError && <p role="alert">Could not open the folder picker.</p>}
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || !enabled}
+                          onClick={async () => {
+                            setPickerError(false)
+                            try {
+                              const picked = await pickProjectFolder()
+                              if (picked) setFolder(picked)
+                            } catch {
+                              setPickerError(true)
+                            }
+                          }}
+                        >
+                          Choose folder
+                        </Button>
+                        {folder && (
+                          <Button
+                            size="sm"
+                            disabled={busy || !enabled}
+                            onClick={() =>
+                              change.mutate({ action: 'monitor', value: folder }, { onSuccess: () => setFolder('') })
+                            }
+                          >
+                            Start checks
+                          </Button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <p className={hint}>Switch to your local connection to choose a folder.</p>
+                  )}
+                </>
+              )}
+            </section>
+            <section className={box}>
+              <h2>Commitments</h2>
+              {!data.intentions.length && (
+                <p className={hint}>No open commitments returned. Ask PULSE for a reminder in chat.</p>
+              )}
+              {data.intentions.map(i => (
+                <div key={i.id} className={row}>
+                  {i.text}
+                  <p className={hint}>
+                    {i.state} · {date(i.due)}
+                  </p>
+                  {confirm === i.id ? (
+                    <div>
+                      Remove the pending reminder and mark this done?{' '}
+                      <Button disabled={busy} size="sm" onClick={() => change.mutate({ action: 'complete', id: i.id })}>
+                        Confirm
+                      </Button>{' '}
+                      <Button size="sm" variant="ghost" onClick={() => setConfirm('')}>
+                        Back
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button size="sm" variant="outline" onClick={() => setConfirm(i.id)}>
+                      Mark done
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
+            <section className={box}>
+              <h2>Projects & scheduled work</h2>
+              <Button variant="outline" size="sm" onClick={() => navigate(CRON_ROUTE)}>
+                Manage scheduled work <ArrowUpRight size={13} />
+              </Button>
+              {data.projects.map((p, i) => (
+                <span className="mr-2 inline-block rounded-lg bg-emerald-500/10 px-2 py-1 text-sm" key={i}>
+                  {p}
+                </span>
+              ))}
+              {!data.jobs.length && <p className={hint}>No jobs in this profile.</p>}
+              {data.jobs.map((j, i) => (
+                <div className={row} key={i}>
+                  {j.name} · {j.status}
+                  {!j.enabled && ' · inactive'}
+                  <p className={hint}>
+                    Last {j.last || '—'} · Next {j.next || '—'}
+                  </p>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+        {tab === 'Brain' && (
+          <>
+            <section className={box}>
+              <Button variant="outline" size="sm" onClick={() => navigate(STARMAP_ROUTE)}>
+                Open memory graph <ArrowUpRight size={13} />
+              </Button>
+            </section>
+            <section className={box}>
+              <h2>What I’ve learned about you</h2>
+              {!data.facts.length && <p className={hint}>No active user facts returned.</p>}
+              {data.facts.map(f => (
+                <div className={row} key={f.id}>
+                  {f.content}
+                  <p className={hint}>
+                    {f.kind} · {f.scope || 'Global'} · {f.source} · {Math.round(f.confidence * 100)}% confidence
+                  </p>
+                  {editing === f.id ? (
+                    <div className="space-y-2">
+                      <textarea
+                        aria-label="Correct memory"
+                        className="w-full rounded-lg border bg-transparent p-2"
+                        maxLength={1000}
+                        value={value}
+                        onChange={e => setValue(e.target.value)}
+                      />
+                      <Button
+                        size="sm"
+                        disabled={busy || !value.trim()}
+                        onClick={() =>
+                          change.mutate({ action: 'correct', id: f.id, value }, { onSuccess: () => setEditing('') })
+                        }
+                      >
+                        Save correction
+                      </Button>{' '}
+                      <Button size="sm" variant="ghost" onClick={() => setEditing('')}>
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditing(f.id)
+                        setValue(f.content)
+                      }}
+                    >
+                      Correct
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </section>
+            <section className={box}>
+              <h2>Experience</h2>
+              {!data.procedures.length && <p className={hint}>No procedure outcomes yet.</p>}
+              {data.procedures.map((p, i) => (
+                <div className={row} key={i}>
+                  {p.goal}
+                  <p className={hint}>
+                    {p.status} · {p.successes} successes · {p.failures} failures
+                  </p>
+                </div>
+              ))}
+            </section>
+          </>
+        )}
+        {tab === 'Timeline' && (
+          <section className={box}>
+            <h2>Recent activity</h2>
+            {!work.log.length && !data.history.length && (
+              <p className={hint}>Activity will appear here after your first review.</p>
+            )}
+            {[...work.log, ...data.history.map(h => ({ at: h.at, text: headline(h.summary) }))]
+              .sort((a, b) => b.at - a.at)
+              .map((e, i) => (
+                <div className={'flex flex-wrap gap-4 ' + row} key={i}>
+                  <time className={hint}>{date(e.at)}</time>
+                  {e.text}
+                </div>
+              ))}
+          </section>
+        )}
+        {tab === 'Controls' && (
+          <section className={box}>
+            <h2>Background work</h2>
+            <MinimizeToTraySetting />
+            <p className={hint}>
+              {data.gateway ? 'Gateway scheduler detected' : 'Background gateway unconfirmed'} · Last review{' '}
+              {date(data.checked)}. Reviews run every 15 minutes while the scheduler is active. Pausing Life leaves
+              unrelated scheduled jobs running.
+            </p>
+            <h3 className="text-sm font-medium">Watch for blockers</h3>
+            <p className={hint}>
+              Check for changed due reminders and failed jobs. Send only those reminder texts and job names to{' '}
+              {watch ? work.model : model} on this Mac to draft next steps. Up to 12 model calls per rolling day across
+              Life. {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
+            </p>
+            <Button
+              size="sm"
+              disabled={busy || (!enabled && !watch)}
+              variant="outline"
+              onClick={() => send(watch ? 'unwatch' : 'watch', model)}
+            >
+              {watch ? 'Stop watching' : 'Watch for 24 hours'}
+            </Button>
+            {!watch && (
+              <Button
+                className="ml-2"
+                size="sm"
+                variant="outline"
+                disabled={busy || !enabled}
+                onClick={() => send('watch_continuous', model)}
+              >
+                Watch until stopped
+              </Button>
+            )}
+            <h3 className="text-sm font-medium">Memory recovery · {data.brain}</h3>
+            <p className={hint}>
+              Save unfinished turns locally as plain text. The scheduler removes receipts older than 24 hours on its
+              next pass. Unstarted writes can resume after restart. Interrupted writes require review. Pending{' '}
+              {encoding.pending} · Active or uncertain {encoding.uncertain}
+            </p>
+            <Button
+              size="sm"
+              disabled={busy}
+              variant="outline"
+              onClick={() => send(encoding.durable ? 'volatile' : 'durable')}
+            >
+              {encoding.durable ? 'Disable recovery' : 'Enable recovery'}
+            </Button>
+            <h3 className="text-sm font-medium">Local data</h3>
+            <p className={hint}>
+              Clear drafts, queued work and Life events. Ratings in Brain, review counts and your other scheduled jobs
+              are preserved.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                if (confirm === 'clear') send('clear')
+                setConfirm(confirm === 'clear' ? '' : 'clear')
+              }}
+            >
+              {confirm === 'clear' ? 'Confirm clear' : 'Clear drafts and events'}
+            </Button>
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}

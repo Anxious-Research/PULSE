@@ -387,6 +387,11 @@ contextBridge.exposeInMainWorld('pulseDesktop', {
   setTranslucency: payload => ipcRenderer.send('pulse:translucency', payload),
   setKeepAwake: on => ipcRenderer.send('pulse:keep-awake', on),
   minimizeToTray: {
+    onLife: callback => {
+      const listener = () => callback()
+      ipcRenderer.on('pulse:show-life', listener)
+      return () => ipcRenderer.removeListener('pulse:show-life', listener)
+    },
     get: () => ipcRenderer.invoke('pulse:minimize-to-tray:get'),
     set: on => ipcRenderer.invoke('pulse:minimize-to-tray:set', on),
     onChanged: callback => {

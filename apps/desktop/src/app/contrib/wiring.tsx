@@ -185,6 +185,7 @@ const CronView = lazy(async () => ({ default: (await import('../cron')).CronView
 const WebhooksView = lazy(async () => ({ default: (await import('../webhooks')).WebhooksView }))
 const ProfilesView = lazy(async () => ({ default: (await import('../profiles')).ProfilesView }))
 const SettingsView = lazy(async () => ({ default: (await import('../settings')).SettingsView }))
+const LifePanel = lazy(async () => ({ default: (await import('../life')).LifePanel }))
 const StarmapView = lazy(async () => ({ default: (await import('../starmap')).StarmapView }))
 
 // Surfaces (the four wired panes), the render context + WiredPane, and the
@@ -200,6 +201,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   const location = useLocation()
   const navigate = useNavigate()
 
+  useEffect(() => window.pulseDesktop?.minimizeToTray?.onLife?.(() => navigate('/life')), [navigate])
   const busyRef = useRef(false)
   const creatingSessionRef = useRef(false)
   // Billing recovery routes to Settings → Billing from surfaces without router
@@ -1479,6 +1481,12 @@ export function ContribWiring({ children }: { children: ReactNode }) {
       {profilesOpen && (
         <Suspense fallback={null}>
           <ProfilesView onClose={closeOverlayToPreviousRoute} />
+        </Suspense>
+      )}
+
+      {location.pathname === '/life' && (
+        <Suspense fallback={null}>
+          <LifePanel onClose={closeOverlayToPreviousRoute} />
         </Suspense>
       )}
 

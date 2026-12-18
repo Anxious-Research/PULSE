@@ -20,6 +20,7 @@ export const ARTIFACTS_ROUTE = '/artifacts'
 export const CRON_ROUTE = '/cron'
 export const PROFILES_ROUTE = '/profiles'
 export const AGENTS_ROUTE = '/agents'
+export const LIFE_ROUTE = '/life'
 export const STARMAP_ROUTE = '/starmap'
 
 export type AppView =
@@ -38,6 +39,7 @@ export type AppView =
   | 'messaging'
   | 'profiles'
   | 'settings'
+  | 'life'
   | 'starmap'
   | 'webhooks'
 
@@ -52,6 +54,7 @@ export type AppRouteId =
   | 'new'
   | 'profiles'
   | 'settings'
+  | 'life'
   | 'starmap'
   | 'webhooks'
 
@@ -73,6 +76,7 @@ export const APP_ROUTES = [
   { id: 'cron', path: CRON_ROUTE, view: 'cron' },
   { id: 'profiles', path: PROFILES_ROUTE, view: 'profiles' },
   { id: 'agents', path: AGENTS_ROUTE, view: 'agents' },
+  { id: 'life', path: LIFE_ROUTE, view: 'life' },
   { id: 'starmap', path: STARMAP_ROUTE, view: 'starmap' }
 ] as const satisfies readonly AppRoute[]
 
@@ -167,6 +171,7 @@ export const OVERLAY_VIEWS: ReadonlySet<AppView> = new Set([
   'cron',
   'profiles',
   'settings',
+  'life',
   'starmap',
   'webhooks'
 ])
