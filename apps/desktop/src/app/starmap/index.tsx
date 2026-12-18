@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
@@ -7,6 +7,7 @@ import { useI18n } from '@/i18n'
 import { replayPendingBrainEvents, subscribeBrainEvents } from '@/store/brain-events'
 import { $starmapActivity, $starmapError, $starmapGraph, $starmapLoading, loadStarmapGraph } from '@/store/starmap'
 
+import { LifeView } from './life'
 import { BrainGraph } from '../brain-graph/brain-graph'
 import { Panel, PanelEmpty } from '../overlays/panel'
 
@@ -15,6 +16,7 @@ import { Panel, PanelEmpty } from '../overlays/panel'
 // §14/§16: real-time Brain events drive graph updates; the 4s poll is removed.
 export function StarmapView({ onClose }: { onClose: () => void }) {
   const { t } = useI18n()
+  const [life, setLife] = useState(true)
   const graph = useStore($starmapGraph)
   const activities = useStore($starmapActivity)
   const loading = useStore($starmapLoading)
@@ -39,7 +41,17 @@ export function StarmapView({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel closeLabel={t.starmap.close} onClose={onClose}>
-      {error ? (
+      <div className="mb-3 flex gap-2">
+        <Button size="sm" variant={life ? 'default' : 'ghost'} onClick={() => setLife(true)}>
+          Life
+        </Button>
+        <Button size="sm" variant={life ? 'ghost' : 'default'} onClick={() => setLife(false)}>
+          StarMap
+        </Button>
+      </div>
+      {life ? (
+        <LifeView />
+      ) : error ? (
         <PanelEmpty description={error} icon="warning" title={t.starmap.loadFailed} />
       ) : !graph && loading ? (
         <PageLoader aria-label={t.starmap.loading} className="min-h-0 flex-1" />

@@ -59,6 +59,13 @@ def _tick_admitted(
         except Exception as _wt_exc:
             _sched.logger.debug("Worktree maintenance dispatch failed: %s", _wt_exc)
 
+        # Respect the existing profile, pause, ownership and drain gates.
+        try:
+            from agent.brain.life import review_if_due
+            review_if_due()
+        except Exception:
+            _sched.logger.warning("Life review unavailable", exc_info=True)
+
         due_jobs = _sched.get_due_jobs()
         _sched._sweep_stale_inflight_for_tick(due_jobs)
 

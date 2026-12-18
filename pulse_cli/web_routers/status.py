@@ -909,3 +909,23 @@ async def get_logs(
 
     result = await asyncio.to_thread(_load_logs)
     return {"file": file, "lines": result}
+
+
+@router.get("/api/brain/life")
+async def brain_life(profile: Optional[str] = None):
+    from agent.brain.life import snapshot
+
+    return await scoped_to_thread(profile, snapshot)
+
+
+@router.post("/api/brain/life")
+async def change_brain_life(body: Dict[str, str], profile: Optional[str] = None):
+    from agent.brain.life import change
+
+    def apply():
+        try:
+            return change(body.get("action"), body.get("id", ""), body.get("value", ""))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return await scoped_to_thread(destructive_profile(profile, "Life"), apply)
