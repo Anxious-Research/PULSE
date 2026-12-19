@@ -1,10 +1,22 @@
-# Life in PULSE Desktop
+# PULSE on your Mac
 
-Life runs in the existing PULSE source installation. Use **Life** in the sidebar. The existing memory graph has its own route and remains reachable through Brain. When Life is off the original new-chat intro is preserved. When enabled a new chat shows a time-of-day greeting, work state and a shortcut back to drafts. Ordinary chat and its model selection are unchanged.
+Use the normal chat box. For example, “Keep working on my project in the background and build helpers from tests.” You can also say “Mere project ke sales files pe background mein kaam karte raho.” Choose the project folder when prompted and review what PULSE can do there. Checked files appear in chat and on the next home screen. Select **Show verified result** to find a copy. Type “pause background work” to stop, or use the pause control by the orb.
 
-## Work between conversations
+Start with `pulse update --channel main` and reopen Desktop. A new local Desktop profile starts reviews automatically. A previously paused profile stays paused. Simple is the default layout. Advanced remains available. The previous version stored no preference for Advanced, so you may need to select it once. **Activity** brings together the existing Life controls, project permissions, history and Brain corrections. The existing memory graph and chat providers remain available.
 
-1. Run `pulse update --channel main` in the existing source installation. Reopen PULSE. Select **Life → Enable Life**. Use `pulse gateway status` to check the existing background service. A recent scheduler tick appears in **Today**. If the last tick is more than three minutes old, check the gateway and the selected profile.
+The orb moves while idle. It reacts to the pointer, composer input and active local generation. Pausing stops its motion. Reduced motion is respected. A moving orb by itself is not proof of background work. Check the last scheduler tick under Activity. Keep the Mac awake. Use `pulse gateway status` to check the scheduler after quitting Desktop.
+
+## What happens after a message
+
+The original chat request still goes to your selected provider. A successful local main-composer send can also carry a short ongoing instruction into the same profile. Only selected English or Hinglish phrases are recognized. Queued, hidden, attachment and slash-command sends are excluded. A project request never grants file access. Project grants can be revoked in **Activity → Projects**. The local model can summarize recent work and reorder allowed operations. Generation requires a supported local Ollama model. The scheduler does file work independently.
+
+An approved project includes matching files under one root through five levels of subfolders. Up to 6,000 entries are considered. Hidden names, links, known dependency folders and common sensitive filenames are skipped. The filter cannot identify every secret. Choose a project that is appropriate to read. A previous single-folder grant remains nonrecursive. New project checks use filenames, a bounded README sample, task samples and verification evidence locally. Generated results stay separate. Desktop Brain recall supplies counts and categories to normal chat. Goal text and result paths from this integration are reserved for recognized loopback Ollama sessions. Other existing memory and chat settings are independent.
+
+A fresh profile can initiate a local briefing on changed commitments due within a day or failed scheduled jobs. Repeated checks of unchanged evidence stay quiet. Active goals, project work and scheduled jobs keep their separate budgets. Profiles can pause work without losing results.
+
+## More precise controls in Activity
+
+1. Run `pulse update --channel main` in the existing source installation. Reopen PULSE. Open **Activity**. If paused, choose **Resume Life**. Use `pulse gateway status` to check the existing background service. A recent scheduler tick appears in **Today**. If the last tick is more than three minutes old, check the gateway and the selected profile.
 2. Under **Projects → Choose folder → Use folder**, select the exact folder to work in. In **Automatic work**, grant only the file operations you want, then select **Start automatic work**. This covers matching existing and future files at that folder's top level. See [Project execution](project-execution.md) for the limits. No model is required for automatic files.
 3. For conversation, start a supported local Ollama model. Under **Today → Set focus**, enter one ongoing goal, choose the model and select **Follow this focus**. For example, “Help me prepare the Mac beta. Prioritize open tasks in my release notes. Ask about unresolved decisions in Hinglish.” Choose a model the Mac can run comfortably. PULSE can now initiate a check-in without an open chat.
 4. When context changes, **Today** shows the latest question and recent work. Inspect **Projects** for verification details. Reply to clarify. **Remember as a preference in Brain** saves that response explicitly as a global personal fact. Leave it unchecked for a conversational reply. **Helpful** or **Change approach** influences later response format. A preference can be corrected under **Brain**. These are local memories and method choices, with no model weight updates.
@@ -18,7 +30,7 @@ An unchanged summary does not generate another message. A one-hour cooldown limi
 
 ## Optional drafts and checks
 
-1. Update both Desktop and the backend from the same source revision. Open Life and select **Enable Life**. This enables lightweight local workload reviews for the selected profile.
+1. Update both Desktop and the backend from the same source revision. Open **Activity** and check that background work is running. This enables lightweight local workload reviews for the selected profile.
 2. On Today, choose a locally installed Ollama model. Supported names are qwen3.5:0.8b, qwen3.5:4b and qwen3:0.6b. Life does not install or start Ollama. It checks the local model list and uses the loopback chat endpoint. No credential, cloud fallback or tool interface is provided to this draft worker. Other PULSE chats and scheduled jobs keep their existing provider settings and may incur costs.
 3. Write one clear brief with the evidence needed to answer it. For example, “Draft a short launch note in Hinglish. The build passed on Apple Silicon. Intel testing is pending.” Queue the draft. Only the supplied brief and a response strategy are used. Drafts do not execute code, edit projects or send messages. A draft is a proposal. Check it before relying on it.
 4. Rate a draft **Useful** or **Needs work**. PULSE records a user-confirmed outcome in the native Brain for that kind of work. The next run chooses between a recommendation-first format and a checklist, using prior success and failure evidence. This is limited adaptation. It does not retrain the model or prove higher task accuracy. Clear drafts does not erase Brain feedback.

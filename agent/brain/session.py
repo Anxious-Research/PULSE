@@ -409,12 +409,19 @@ def brain_turn_context(
     if _is_trivial(query):
         return ""
 
+    activity = ""
+    if getattr(agent, "platform", "") == "desktop":
+        try:
+            from .life_workspace import awareness
+            activity = awareness(agent)
+        except Exception:
+            logger.debug("Desktop work context unavailable", exc_info=True)
     vault = get_agent_vault(agent)
     if vault is None:
-        return ""
+        return activity
     index = get_agent_index(agent, vault)
     if index is None:
-        return ""
+        return activity
 
     try:
         result = recall(
@@ -429,7 +436,7 @@ def brain_turn_context(
         )
     except Exception:
         logger.debug("brain recall failed", exc_info=True)
-        return ""
+        return activity
 
     block = ""
     if not result.empty:
@@ -464,7 +471,7 @@ def brain_turn_context(
     # §9: the current user-model state rides the same per-turn channel. The write side runs
     # at encode time; this is the read side — without it the model would be write-only.
     um_block = _user_model_guidance_block(vault, query, settings=settings)
-    parts = [p for p in (block, guidance, prospect_block, um_block) if p]
+    parts = [p for p in (block, guidance, prospect_block, um_block, activity) if p]
     return "\n".join(parts)
 
 

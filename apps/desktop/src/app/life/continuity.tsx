@@ -5,7 +5,15 @@ import type { Objective } from './objectives'
 
 export type Heartbeat = { tick?: number; fresh: boolean; status: string }
 export type Focus = { id: string; text: string; model: string; priority?: string; reply?: string; checked?: number }
-export type Care = { kinds: string[]; reason: string; checked: number; eligible?: number; pending?: number }
+export type Care = {
+  tree?: boolean
+  overview?: string
+  kinds: string[]
+  reason: string
+  checked: number
+  eligible?: number
+  pending?: number
+}
 export type Message = {
   id: string
   status: string
@@ -19,6 +27,8 @@ export type Message = {
 }
 type SendAction = (action: string, id?: string, value?: string) => Promise<unknown>
 const labels: Record<string, string> = {
+  examples: 'Build Python helpers from test examples',
+  function: 'Build Python helpers from example specs',
   notes: 'Extract open tasks from Markdown',
   csv: 'Remove duplicate CSV rows',
   json: 'Repair JSON trailing commas',
@@ -121,7 +131,7 @@ export function Today({
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{greeting}.</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {!enabled
-              ? 'Enable Life to keep working between conversations.'
+              ? 'Resume Life to keep working between conversations.'
               : !live
                 ? 'Waiting for the next local scheduler check.'
                 : blocked.length
@@ -408,6 +418,12 @@ export function FolderCare({
         <>
           <p className="text-sm">{care.reason}</p>
           <p className={hint}>
+            {care.tree && (
+              <>
+                {care.overview || 'Includes subfolders'}
+                <br />
+              </>
+            )}
             {care.kinds.map(k => labels[k]).join(' · ')}
             <br />
             Last check {time(care.checked)} · {care.eligible || 0} eligible files
@@ -429,16 +445,18 @@ export function FolderCare({
             objectives shown. Older automatic results leave this list when it fills. Files stay on disk.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {Object.entries(labels).map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={choices.includes(k)}
-                  onChange={() => setChoices(choices.includes(k) ? choices.filter(v => v !== k) : [...choices, k])}
-                />
-                {label}
-              </label>
-            ))}
+            {Object.entries(labels)
+              .filter(([k]) => !['examples', 'function'].includes(k))
+              .map(([k, label]) => (
+                <label key={k} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={choices.includes(k)}
+                    onChange={() => setChoices(choices.includes(k) ? choices.filter(v => v !== k) : [...choices, k])}
+                  />
+                  {label}
+                </label>
+              ))}
           </div>
           <Button
             size="sm"

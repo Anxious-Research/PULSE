@@ -1,6 +1,7 @@
 import type { PromptSubmitResult } from '@pulse/shared'
 import { type MutableRefObject, useCallback } from 'react'
 
+import { captureWorkRequest } from '@/app/life/chat'
 import { translateNow, type Translations } from '@/i18n'
 import { type ChatMessage, finalizeInterruptedMessages, textPart } from '@/lib/chat-messages'
 import { optimisticAttachmentRef } from '@/lib/chat-runtime'
@@ -168,6 +169,16 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
   return useCallback(
     async (rawText: string, options?: SubmitTextOptions) => {
       const usingComposerAttachments = !options?.attachments
+      const observeWork =
+        scope === MAIN_SUBMIT_SCOPE &&
+        options?.composerScope !== undefined &&
+        !options.fromQueue &&
+        !options.displayKind &&
+        !options.displayText &&
+        !options.sessionId &&
+        !(options.attachments ?? scope.readAttachments()).length
+          ? captureWorkRequest(rawText.trim())
+          : undefined
 
       // Drop undefined/null holes a session switch or draft restore can leave in
       // the attachments array (same bug class as AttachmentList #49624). Without
@@ -1052,6 +1063,14 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
         // Quick Entry bridge — never guesses the foreground session. Fires
         // before the local cleanup below: acceptance is already true even if a
         // later local step throws.
+        if (observeWork)
+          void observeWork().catch(() => {
+            notify({
+              kind: 'warning',
+              title: 'Background work',
+              message: 'Your chat was sent. I couldn’t update ongoing work.'
+            })
+          })
         options?.onAccepted?.({
           runtimeSessionId: acceptedRuntimeSessionId,
           storedSessionId: recoverStoredSessionId ?? null

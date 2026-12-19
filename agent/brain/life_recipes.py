@@ -24,6 +24,7 @@ class Result:
 
 # Descriptions are the approval contract. Do not silently generalize a grant.
 RECIPES = {
+    "examples": ("py", "py", "Infer a Python text helper from literal assertions and retest every example"),
     "notes": ("md", "txt", "Extract open Markdown tasks and verify their source lines"),
     "csv": ("csv", "csv", "Remove exact duplicate rows, preserve first occurrence and verify all fields"),
     "json": ("json", "json", "Remove trailing commas outside strings and verify strict JSON with unique keys"),
@@ -39,6 +40,7 @@ def plan(goal, source):
     if re.search(r"\b(not|don't|never|unless|maybe|delete|upload|push|send|deploy|overwrite|nahi|mat)\b", goal, re.I):
         raise ValueError("Ambiguous or external action. Choose one local result")
     patterns = {
+        "examples": r"\btest examples?\b",
         "notes": r"\b(tasks?|checklist|todos?)\b",
         "csv": r"\b(dedupe|deduplicate|duplicates?|dupes?)\b",
         "function": r"\b(function|helper|transformer)\b",
@@ -235,6 +237,40 @@ def _function(text, previous=()):
     raise ValueError("No supported text transformation fits all examples")
 
 
+def _examples(text, previous):
+    """Read literal unit-test contracts without executing any supplied code."""
+    import ast
+    if len(text) > 64000:
+        raise ValueError("Large test module. Review manually")
+    try:
+        tree = ast.parse(text)
+    except SyntaxError as exc:
+        raise ValueError("Cannot read Python examples") from exc
+    groups = {}
+    for fn in tree.body:
+        if not isinstance(fn, ast.FunctionDef) or not fn.name.startswith("test_"):
+            continue
+        for statement in fn.body:
+            if not isinstance(statement, ast.Assert):
+                continue
+            test = statement.test
+            if not (isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                    and isinstance(test.left, ast.Call) and isinstance(test.left.func, ast.Name)
+                    and len(test.left.args) == 1 and not test.left.keywords):
+                continue
+            arg, expected = test.left.args[0], test.comparators[0]
+            if all(isinstance(x, ast.Constant) and type(x.value) is str for x in (arg, expected)):
+                groups.setdefault(test.left.func.id, []).append([arg.value, expected.value])
+    choices = [(name, examples) for name, examples in groups.items() if len(examples) >= 3]
+    if not choices:
+        return Result(b"", "Literal assertions", "No matching examples", changed=False)
+    if len(choices) != 1:
+        raise ValueError("Several example contracts need separate files")
+    name, examples = choices[0]
+    result = _function(json.dumps(dict(name=name, examples=examples)), previous)
+    return Result(result.data, result.method, name + " · " + result.evidence, result.attempts)
+
+
 def _notes(text):
     lines = text.splitlines()
     tasks = []
@@ -263,6 +299,8 @@ def transform(recipe, raw, learned=False, previous=()):
     text = raw.decode("utf-8-sig")
     if len(text) > 64000 and recipe in ("json", "python", "function"):
         raise ValueError("Code and JSON are limited to 64000 characters")
+    if recipe == "examples":
+        return _examples(text, previous)
     if recipe == "notes":
         return _notes(text)
     if recipe == "csv":

@@ -11,7 +11,8 @@ import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Panel } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
 
-import { type Heartbeat, type Focus, type Care, Today, PulseSignal, FolderCare } from './continuity'
+import { type Heartbeat, type Focus, type Care, Today, FolderCare } from './continuity'
+import { Home, ProjectAccess } from './home'
 import { type Objective, Objectives } from './objectives'
 
 type Summary = { failed: number; due: number; pending: number; scheduled: number }
@@ -29,7 +30,10 @@ type Draft = {
   reason?: string
   rating?: string
 }
-type Life = {
+export type Life = {
+  notice?: { id: string; text: string; folder?: boolean; result?: string }
+  first_visit?: boolean
+  home?: { message: string; result?: string }
   heartbeat?: Heartbeat
   work: {
     care?: Care
@@ -67,7 +71,14 @@ function useLife(live = false) {
   }
   const query = useQuery({
     queryKey: ['pulse-life', scope.connectionId, scope.profile],
-    queryFn: () => pulseApi<Life>(request),
+    queryFn: async () => {
+      const result = await pulseApi<Life>(request)
+      if (result.first_visit && !result.enabled && ambientOwnerConnectionId() === 'local') {
+        await pulseApi({ ...request, method: 'POST', body: { action: 'arrive' } })
+        return pulseApi<Life>(request)
+      }
+      return result
+    },
     staleTime: 15000,
     refetchInterval: live
       ? q =>
@@ -76,7 +87,7 @@ function useLife(live = false) {
             ? 8000
             : 30000
       : false,
-    retry: false
+    retry: 2
   })
   const cache = useQueryClient()
   const change = useMutation({
@@ -99,81 +110,88 @@ function headline(s: Summary) {
     : s.pending + ' open commitments · ' + s.scheduled + ' scheduled jobs'
 }
 
-type Presence = {
-  heartbeat?: Heartbeat
-  checkIn?: boolean
-  enabled: boolean
-  paused: boolean
-  ready: number
-  working: boolean
-  queued: number
-  blocked: number
-  watching: boolean
-  projectIssue?: boolean
-  verified?: number
-  objectiveIssues?: number
-  last: Summary | null
-}
-
 export function LifeIntro({ children }: { children: ReactNode }) {
   const scope = useStore($apiRequestScope)
+  if (ambientOwnerConnectionId() !== 'local') return <>{children}</>
+  return <LocalIntro key={JSON.stringify(scope)} fallback={children} />
+}
+
+function LocalIntro({ fallback }: { fallback: ReactNode }) {
+  const { query, change } = useLife(true)
+  if (!query.data || query.isError) return <>{fallback}</>
+  return <Home data={query.data} act={change.mutateAsync} busy={change.isPending} />
+}
+
+export function ReturnNotice() {
+  const scope = useStore($apiRequestScope)
+  if (ambientOwnerConnectionId() !== 'local') return null
+  return <LocalNotice key={JSON.stringify(scope)} />
+}
+
+function LocalNotice() {
   const navigate = useNavigate()
-  const { data: d, isError } = useQuery({
-    queryKey: ['life-presence', scope.connectionId, scope.profile],
-    queryFn: () =>
-      pulseApi<Presence>({
-        ...capabilityScoped(scope),
-        path: '/api/brain/life/presence?profile=' + encodeURIComponent(scope.profile || 'default')
-      }),
-    refetchInterval: q => (q.state.data?.enabled ? 30000 : false),
-    retry: false
-  })
-  if (!d?.enabled || isError) return <>{children}</>
-  const hour = new Date().getHours()
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const status =
-    !d.paused && d.heartbeat
-      ? d.heartbeat.status
-      : d.paused
-        ? 'Paused'
-        : d.working
-          ? 'Drafting'
-          : d.watching
-            ? 'Observing'
-            : d.queued
-              ? 'Queued'
-              : 'Available'
-  const available = d.checkIn
-    ? 'I have a check-in for you.'
-    : d.objectiveIssues
-      ? 'A delegated objective needs attention.'
-      : d.verified
-        ? 'Verified project results are ready in Life.'
-        : d.ready
-          ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
-          : d.projectIssue
-            ? 'Your project check needs attention.'
-            : d.blocked
-              ? 'A task needs your attention.'
-              : d.last
-                ? headline(d.last)
-                : 'What would you like to work on?'
+  const [dismissed, setDismissed] = useState('')
+  const { query } = useLife(true)
+  const data = query.data
+  const update = data?.notice
+  if (!data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed) return null
+  if (update.result) return <ChatResult id={update.result} dismiss={() => setDismissed(update.id)} />
+  if (update.folder) return <ChatAccess dismiss={() => setDismissed(update.id)} />
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-3 py-6 text-center">
-      <PulseSignal live={!!d.heartbeat?.fresh && !d.paused} />
-      <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground">
-        <Activity size={17} /> PULSE <span className="font-normal tracking-normal">· {status}</span>
+    <div className="flex items-center justify-center gap-2 px-4 py-1 text-xs text-muted-foreground">
+      <button className="flex min-w-0 items-center gap-2 hover:text-foreground" onClick={() => navigate(LIFE_ROUTE)}>
+        <Activity size={14} />
+        <span className="truncate">{update.text}</span>
+        <ArrowUpRight size={13} />
+      </button>
+      <button aria-label="Dismiss activity" onClick={() => setDismissed(update.id)}>
+        ×
+      </button>
+    </div>
+  )
+}
+
+function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
+  const { query } = useLife(true)
+  const item = query.data?.work.objectives?.find(i => i.id === id)
+  const path = query.data?.work.project?.path
+  const navigate = useNavigate()
+  if (!item?.verified || !item.output || !path || !/^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(item.output))
+    return null
+  return (
+    <div className="flex min-w-0 items-center justify-center gap-2 px-3 py-1 text-xs">
+      <Check size={14} />
+      <span className="truncate">
+        {item.source} · {item.evidence}
+      </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        onClick={async () => {
+          if (!(await window.pulseDesktop?.revealPath?.(path + '/' + item.output))) navigate(LIFE_ROUTE)
+        }}
+      >
+        Show verified result
+      </Button>
+      <button aria-label="Dismiss result" onClick={dismiss}>
+        ×
+      </button>
+    </div>
+  )
+}
+
+function ChatAccess({ dismiss }: { dismiss: () => void }) {
+  const { query, change } = useLife()
+  if (!query.data?.enabled || query.data.work.care) return null
+  return (
+    <div className="flex items-center justify-center gap-2 px-4 py-2 text-xs">
+      <div>
+        <p className="mb-1 text-center text-muted-foreground">Which project should I work on?</p>
+        <ProjectAccess act={change.mutateAsync} busy={change.isPending} path={query.data.work.project?.path} />
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">{greeting}.</h1>
-      <p className="text-sm text-muted-foreground">{available}</p>
-      <div className="mt-2 flex gap-2">
-        <Button size="sm" variant="outline" onClick={() => navigate(LIFE_ROUTE)}>
-          Open Life <ArrowUpRight size={13} />
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => navigate(STARMAP_ROUTE)}>
-          Memory graph
-        </Button>
-      </div>
+      <button aria-label="Dismiss project request" onClick={dismiss}>
+        ×
+      </button>
     </div>
   )
 }
@@ -224,7 +242,7 @@ function LifeView() {
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col text-foreground">
       <header className="flex items-center gap-3 pb-4">
         <Activity size={18} />
-        <span className="text-lg font-semibold tracking-tight">Life</span>
+        <span className="text-lg font-semibold tracking-tight">Activity</span>
         {tab !== 'Today' && <span className={hint}>{state}</span>}
         <div className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
@@ -232,7 +250,7 @@ function LifeView() {
         </Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => send(enabled ? 'pause' : 'enable')}>
           {enabled ? <CirclePause size={14} /> : <Play size={14} />}
-          {enabled ? 'Pause Life' : 'Enable Life'}
+          {enabled ? 'Pause Life' : 'Resume Life'}
         </Button>
       </header>
       <nav className="flex gap-5 overflow-x-auto border-b border-current/10">
@@ -329,7 +347,7 @@ function LifeView() {
                         )
                       }}
                     >
-                      {enabled ? 'Queue draft' : 'Enable Life first'}
+                      {enabled ? 'Queue draft' : 'Resume Life first'}
                     </Button>
                   </div>
                 </div>

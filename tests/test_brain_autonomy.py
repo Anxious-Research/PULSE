@@ -216,3 +216,154 @@ def test_category_conflict_keeps_owner_order_and_accepts_later_clarification(pro
     work.work_once()
     assert work.read()["focus"]["priority"] == "csv"
     assert auto.checked_priority("python", ["notes", "csv"], {"focus": "Python first"}) == "default"
+
+
+def test_arrival_does_not_unpause_or_expand_old_scope(project):
+    life.change("arrive")
+    assert work._allowed() and not work.read().get("care")
+    life.change("pause")
+    life.change("arrive")
+    assert not work._allowed()
+
+
+def test_home_project_discovers_nested_tests_learns_and_preserves_files(project, monkeypatch):
+    prompts = []
+    def advise(model, prompt, method, **options):
+        prompts.append(json.loads(prompt))
+        return "How about the next release?", "examples"
+    monkeypatch.setattr(work, "generate", advise)
+    (project/"tests").mkdir()
+    path = project/"tests"/"test_titles.py"
+    test = ('raise RuntimeError("do not execute")\n'
+            'def test_title():\n'
+            '    assert title(" A b ") == "a-b"\n'
+            '    assert title("Coffee") == "coffee"\n'
+            '    assert title("TEA pot") == "tea-pot"\n')
+    path.write_text(test)
+    (project/"README.md").write_text("# Tea shop")
+    (project/"tests"/"secrets.json").write_text("[1,]")
+    (project/"vendor").mkdir()
+    (project/"vendor"/"a.json").write_text("[1,]")
+    (project/"nested").symlink_to(project/"tests", target_is_directory=True)
+    life.change("workspace", str(project))
+    work.work_once()
+    first = work.read()["objectives"][0]
+    assert first["status"] == "verified" and first["attempts"] > 1
+    assert first["source"] == "tests/test_titles.py"
+    assert path.read_text() == test
+    assert (project/first["output"]).read_text().startswith("def title(value)")
+    assert prompts[0]["project"]["structure"] == ["README.md"]
+    assert life.snapshot()["home"]["result"] == first["id"]
+    assert life.presence()["notice"]
+    life.change("missed", work.read()["items"][0]["id"])
+    assert work.read()["care"]["feedback"]["examples"] == -1
+    (project/"tests"/"test_second.py").write_text(test.replace("title", "slug"))
+    auto.scan(int(time.time())+61)
+    work.work_once()
+    next_item = work.read()["objectives"][0]
+    assert next_item["status"] == "verified" and next_item["attempts"] == 1
+    auto.scan(int(time.time())+122)
+    assert work.read()["care"]["eligible"] == 3
+    assert len(list(project.glob("PULSE-*"))) == 2
+    life.change("stop_care")
+    assert not work.read().get("focus")
+    (project/"tests"/"test_third.py").write_text(test)
+    work.work_once()
+    assert len(list(project.glob("PULSE-*"))) == 2
+
+
+def test_clean_desktop_opens_with_question_and_no_file_authority(tmp_path):
+    profile = tmp_path/"new"
+    profile.mkdir()
+    token = set_pulse_home_override(profile)
+    try:
+        life.change("arrive")
+        life.change("arrive")
+        assert work._allowed()
+        assert len(work.read()["log"]) == 1
+        assert not work.read().get("project")
+        assert "?" in life.snapshot()["home"]["message"]
+        assert not work.read()["calls"]
+    finally:
+        reset_pulse_home_override(token)
+
+
+def test_chat_to_project_to_new_chat_same_verified_evidence(project, monkeypatch):
+    from types import SimpleNamespace
+    from agent.brain import session
+    from agent.brain.life_workspace import awareness
+
+    owner = SimpleNamespace(platform="desktop", provider="ollama", base_url="http://localhost:11434/v1")
+    ask = "Mere project ke sales files pe background mein kaam karte raho"
+    life.change("conversation", value=ask)
+    assert life.presence()["notice"]["folder"]
+    assert "care" not in work.read()
+    assert not list(project.glob("PULSE-*"))
+    (project/"private-sales.csv").write_text("name,count\nBlue,2\nBlue,2\n")
+    life.change("workspace", str(project))
+    assert work.read()["focus"]["text"] == ask
+    monkeypatch.setattr(work, "generate", lambda *a, **kw: ("Did the release go well?", "csv"))
+    work.work_once()
+    item = work.read()["objectives"][0]
+    assert life.presence()["notice"]["result"] == item["id"]
+    assert item["output"] in awareness(owner)
+    other = SimpleNamespace(platform="desktop", provider="hosted")
+    brief = awareness(other)
+    assert '"verified_count": 1' in brief and ask not in brief and "private-sales" not in brief
+    assert not awareness(SimpleNamespace(platform="telegram"))
+    context = session.brain_turn_context(owner, "What work did you finish on my project?", settings=session.BrainSettings())
+    assert item["output"] in context
+    life.change("conversation", value="pause background work")
+    life.change("arrive")
+    assert not awareness(owner) and not work._allowed()
+
+
+def test_chat_ignores_unrelated_and_negative_messages(project):
+    for msg in ["Tell me a story", "Don't work on my project", "Mere project pe kaam mat karo"]:
+        life.change("conversation", value=msg)
+    assert not work.read().get("request")
+    assert not work.read().get("focus")
+
+
+def test_proactive_without_message_or_goal(tmp_path, monkeypatch):
+    from agent.brain.life_workspace import review_signals
+    token = set_pulse_home_override(tmp_path)
+    try:
+        monkeypatch.setattr(work, "_power_ok", lambda: True)
+        calls = []
+        def answer(model, prompt, method):
+            calls.append(prompt)
+            return "Your check is due tomorrow. Confirm a time."
+        monkeypatch.setattr(work, "generate", answer)
+        life.change("arrive")
+        now = int(time.time())
+        reminder = [dict(text="Release check", due=now+3000)]
+        review_signals(now, [], [])
+        work.work_once()
+        assert not calls
+        review_signals(now, reminder, [])
+        work.work_once()
+        review_signals(now+3700, reminder, [])
+        work.work_once()
+        assert len(calls) == 1 and "Release check" in calls[0]
+        assert life.presence()["notice"]
+        review_signals(now+3800, [], [])
+        assert not life.presence()["notice"]
+    finally:
+        reset_pulse_home_override(token)
+
+
+def test_upgrade_respects_old_watch_stop_and_keeps_chat_scope(project):
+    life.change("unwatch")
+    with work.edit() as state:
+        state.pop("proactive", None)
+    life.change("arrive")
+    assert work.read()["proactive"] is False
+    life.change("conversation", value="Keep working on my project")
+    assert life.snapshot()["notice"]["folder"]
+    assert "care" not in work.read()
+    with work.edit() as state:
+        state["request"]["at"] -= 86401
+    assert not life.snapshot()["notice"]
+    assert auto.checked_priority("notes", ["notes", "csv"],
+                                 {"direction": "CSV first", "focus": "Sort my notes"}) == "default"

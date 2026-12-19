@@ -22,6 +22,7 @@ GOALS = {
     "csv": "Remove duplicate rows from export",
 }
 DEFAULT_ORDER = tuple(GOALS)
+GOALS.update(examples="Build a helper from Python test examples", function="Build a Python function from examples")
 MAX_ENTRIES = 250
 MAX_DAILY = 12
 
@@ -31,8 +32,9 @@ def checked_priority(suggestion, choices, context):
     if suggestion not in choices:
         return "default"
     terms = {"notes": r"notes?|markdown|checklists?|md", "csv": r"csv|spreadsheets?|duplicates?",
+             "examples": r"tests?|assertions?|examples?", "function": r"functions?|specs?|examples?",
              "python": r"python|py", "json": "json"}
-    for text in (context.get("owner_reply", ""), context["focus"]):
+    for text in (context.get("owner_reply", ""), context.get("direction") or "", context["focus"]):
         # A category mentioned after "before" describes deferred work.
         text = re.split(r"\s+before\s+", text, maxsplit=1, flags=re.I)[0]
         named = {k for k in choices if re.search(r"\b(?:" + terms[k] + r")\b", text, re.I)}
@@ -58,6 +60,9 @@ def revoke(state):
                 focus.update(next=0, cooldown=0, seen="")
     if not care:
         return
+    if focus and focus.get("automatic"):
+        state.pop("focus", None)
+        state["items"] = [i for i in state["items"] if i["kind"] != "focus"]
     for task in state.get("objectives", []):
         if task.get("care") == care["id"] and task["status"] in objectives.ACTIVE:
             task.update(status="stopped", reason="Folder automation stopped")
@@ -141,25 +146,47 @@ def _files(root, kinds):
 
 
 def _evaluate(state, care, root, now):
-    files = _files(root, care["kinds"])
+    from .life_workspace import discover, prioritize
+    files = discover(root, care) if care.get("tree") else _files(root, care["kinds"])
     seen = care["seen"] = {k: v for k, v in care["seen"].items() if k in files}
+    if care.get("tree"):
+        care["summaries"] = {k: v for k, v in care.get("summaries", {}).items()
+                             if k in files and seen.get(k) == files[k][1]}
     tasks = state.setdefault("objectives", [])
     active = {i["source"] for i in tasks if i["status"] in objectives.ACTIVE}
     changes = [(k, name, signature) for name, (k, signature) in files.items()
                if name not in active and seen.get(name) != signature]
     focus = state.get("focus", {})
     priority = focus.get("priority") if focus.get("care") == care["id"] else None
-    changes.sort(key=lambda c: (c[0] != priority, care["kinds"].index(c[0]), c[1]))
+    if care.get("tree"):
+        prioritize(changes, state, priority)
+    else:
+        changes.sort(key=lambda c: (c[0] != priority, care["kinds"].index(c[0]), c[1]))
     care.update(eligible=len(files), pending=len(changes))
     if not changes:
-        return "No new changes"
+        return "No new changes" if files else "No matching files yet"
     stamps = state["care_runs"] = [t for t in state.get("care_runs", []) if t > now - 86400]
     if len(stamps) >= MAX_DAILY:
         return "Waiting for daily output budget"
     if not work._power_ok():
         return "Waiting for power or disk space"
-    kind, name, signature = changes[0]
+    deadline = time.monotonic() + 0.5
+    for change in changes[:12 if care.get("tree") else 1]:
+        reason = _consider(state, care, root, now, seen, tasks, stamps, change)
+        if not reason.endswith(" · no work needed") or time.monotonic() > deadline:
+            break
+    return reason
+
+
+def _consider(state, care, root, now, seen, tasks, stamps, change):
+    kind, name, signature = change
     raw = objectives._read(root, name)
+    if care.get("tree") and name.lower().endswith("readme.md") and name.count("/") < 2:
+        # Only a small local excerpt. A file can never grant authority.
+        excerpt = " ".join(raw[:900].decode("utf-8", errors="replace").split())[:240]
+        summaries = care.setdefault("summaries", {})
+        if len(summaries) < 4 or name in summaries:
+            summaries[name] = excerpt
     try:
         result = transform(kind, raw)
     except (ValueError, csv.Error, RecursionError, OverflowError):
@@ -188,6 +215,8 @@ def _evaluate(state, care, root, now):
     task = dict(**spec, token=token, id=uuid.uuid4().hex, created=now, status="queued", next=0,
                 failures=0, runs=0, reason=result.evidence, care=care["id"], observed=source_hash)
     tasks.insert(0, task)
+    if state.get("focus"):
+        state["focus"]["next"] = 0
     stamps.append(now)
     work.log(state, f"Selected {name} · {result.evidence}", now)
     return f"Selected {name} · {result.evidence}"
@@ -258,8 +287,11 @@ def reflect(now):
         results = _results(state)
         care = state.get("care", {})
         choices = care.get("kinds", [])
-        evidence = dict(focus=live["text"], preferences=facts, due=pending, failed=failed,
+        evidence = dict(focus=live["text"], direction=live.get("direction"), preferences=facts, due=pending, failed=failed,
                         verified=results, available=choices)
+        if care.get("tree"):
+            evidence["project"] = dict(structure=care.get("markers", []), overview=care.get("overview"),
+                                       summaries=care.get("summaries", {}), feedback=care.get("feedback", {}))
         content = json.dumps(evidence, ensure_ascii=False)
         fingerprint = objectives.digest(content.encode())
         live.update(next=now+300, checked=now)

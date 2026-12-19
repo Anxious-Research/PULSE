@@ -8,9 +8,8 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     await waitForAppReady(fixture, 60000)
     const { page } = fixture
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Life', { exact: true }).first().click({ timeout: 10000 })
-    await button('Enable Life').click({ timeout: 10000 })
-    await expect(button('Pause Life')).toBeVisible()
+    await page.getByText('Activity', { exact: true }).first().click({ timeout: 10000 })
+    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     if (process.env.PULSE_E2E_LOCAL_DRAFT === '1') {
       await button('New brief').click()
       const model = process.env.PULSE_E2E_LIFE_MODEL
@@ -32,10 +31,10 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     await button('Projects').click()
     await expect(button('Choose folder')).toBeVisible()
     await button('Pause Life').click()
-    await expect(button('Enable Life')).toBeVisible()
+    await expect(button('Resume Life')).toBeVisible()
     await button('Brain').click()
     await button('Open memory graph').click()
-    await expect(button('Enable Life')).not.toBeVisible()
+    await expect(button('Resume Life')).not.toBeVisible()
   } finally {
     await fixture.cleanup()
   }
@@ -62,8 +61,8 @@ test('approve a project function, close Desktop and verify its output with the g
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Life', { exact: true }).first().click()
-    await button('Enable Life').click()
+    await page.getByText('Activity', { exact: true }).first().click()
+    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
     await button('Use folder').click()
@@ -97,7 +96,7 @@ test('approve a project function, close Desktop and verify its output with the g
     const reopened = await launchDesktop(buildAppEnv(sandbox))
     try {
       await waitForAppReady({ ...fixture, ...reopened }, 60000)
-      await reopened.page.getByText('Life', { exact: true }).first().click()
+      await reopened.page.getByText('Activity', { exact: true }).first().click()
       await reopened.page.getByRole('button', { name: 'Projects', exact: true }).click()
       await expect(reopened.page.getByText(/3.3 examples passed/)).toBeVisible()
       if (process.env.PULSE_PROJECT_SHOT) await reopened.page.screenshot({ path: process.env.PULSE_PROJECT_SHOT })
@@ -128,8 +127,8 @@ test('standing focus reaches out and accepts an owner correction locally', async
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Life', { exact: true }).first().click()
-    await button('Enable Life').click()
+    await page.getByText('Activity', { exact: true }).first().click()
+    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
     await button('Use folder').click()
@@ -159,6 +158,88 @@ test('standing focus reaches out and accepts an owner correction locally', async
     await button('Projects').click()
     await button('Stop automatic work').click()
     await expect(button('Start automatic work')).toBeVisible()
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('PULSE home starts the conversation and delivers tested code without opening Life', async () => {
+  test.skip(process.env.PULSE_E2E_WORKSPACE !== '1', 'Runs with local Ollama and a disposable project')
+  test.setTimeout(270000)
+  const { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { execFileSync } = await import('node:child_process')
+  const fixture = await setupMockBackend()
+  const { sandbox, app, page } = fixture
+  try {
+    await waitForAppReady(fixture, 90000)
+    await page.keyboard.press('Escape')
+    const project = join(sandbox.root, 'Northstar')
+    mkdirSync(join(project, 'tests'), { recursive: true })
+    const original =
+      'def test_slug():\n    assert slug(" Green tea ") == "green-tea"\n    assert slug("Tea") == "tea"\n    assert slug("Milk  Tea") == "milk-tea"\n'
+    const source = join(project, 'tests', 'test_slug.py')
+    writeFileSync(source, original)
+    writeFileSync(join(project, 'README.md'), '# Northstar\nA tea shop.\n')
+    await app.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] })
+    }, project)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    try {
+      await expect(button('Choose a project')).toBeVisible({ timeout: 45000 })
+    } catch (error) {
+      console.log(
+        'first open',
+        existsSync(join(sandbox.pulseHome, 'life', 'enabled')),
+        existsSync(join(sandbox.pulseHome, 'life', 'work.json'))
+      )
+      throw error
+    }
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    const orb = page.locator('.pulse-orb:visible').first()
+    await expect(orb).toBeVisible()
+    const rotation = () => orb.locator('.layer-0').evaluate(el => getComputedStyle(el).transform)
+    const initial = await rotation()
+    await expect.poll(rotation).not.toBe(initial)
+    if (process.env.HOME_SHOT) await page.screenshot({ path: process.env.HOME_SHOT })
+    const inChat = process.env.PULSE_TEST_NORMAL_CHAT === '1'
+    if (inChat) {
+      const composer = page.locator('[contenteditable="true"]').first()
+      await composer.click()
+      await composer.type('Keep working on my project in the background and build helpers from tests.')
+      await page.keyboard.press('Enter')
+      await expect(page.getByText('Which project should I work on?', { exact: true })).toBeVisible({ timeout: 45000 })
+    }
+    await button('Choose a project').click()
+    await expect(button('Work on this project')).toBeVisible()
+    expect(readdirSync(project).filter(s => s.startsWith('PULSE-'))).toHaveLength(0)
+    await button('Work on this project').click()
+    await expect(button('Show verified result')).toBeVisible({ timeout: 100000 })
+    const files = readdirSync(project).filter(s => s.startsWith('PULSE-') && s.endsWith('.py'))
+    expect(files).toHaveLength(1)
+    expect(readFileSync(source, 'utf8')).toBe(original)
+    const probe = "import runpy,sys;print(runpy.run_path(sys.argv[1])['slug'](' Iced   COFFEE '))"
+    expect(
+      execFileSync(process.env.PULSE_DESKTOP_PYTHON || 'python3', ['-I', '-S', '-c', probe, join(project, files[0])], {
+        env: {},
+        encoding: 'utf8'
+      }).trim()
+    ).toBe('iced-coffee')
+    if (inChat) {
+      await expect(page.getByText(/tests\/test_slug.py.*3\/3/)).toBeVisible()
+      if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT })
+      await page.keyboard.press('Meta+n')
+      await expect(orb).toBeVisible({ timeout: 15000 })
+      await expect(page.getByLabel('PULSE home')).toContainText('3/3')
+      if (process.env.RETURN_SHOT) await page.screenshot({ path: process.env.RETURN_SHOT })
+      return
+    }
+    await expect(page.getByLabel('PULSE home')).toContainText('3/3')
+    await expect(page.getByLabel('PULSE home').locator('input, textarea')).toHaveCount(0)
+    if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT })
+    await button('Pause background work').click()
+    await expect(button('Resume')).toBeVisible()
+    expect(existsSync(join(sandbox.pulseHome, 'life', 'enabled'))).toBe(false)
   } finally {
     await fixture.cleanup()
   }

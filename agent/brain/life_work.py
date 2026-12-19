@@ -80,11 +80,12 @@ def change(action, key, value):
             log(state, "Local reviews enabled", now)
             return
         if action == "clear":
-            state.update(items=[], log=[], watch=0, continuous=False, seen="")
+            state.update(items=[], log=[], watch=0, continuous=False, proactive=False, seen="", signal="")
             state.pop("focus", None)
+            state.pop("request", None)
             return
         if action == "unwatch":
-            state.update(watch=0, continuous=False)
+            state.update(watch=0, continuous=False, proactive=False)
             for item in state["items"]:
                 if item["kind"] == "triage" and item["status"] in ("queued", "working", "blocked"):
                     item["status"] = "cancelled"
@@ -93,6 +94,7 @@ def change(action, key, value):
         if action == "forget_project":
             from .life_autonomy import revoke
             revoke(state)
+            state.pop("request", None)
             state.pop("project", None)
             state.pop("objectives", None)
             log(state, "Project checks stopped", now)
@@ -146,6 +148,12 @@ def change(action, key, value):
             if not result.get("ok"):
                 raise ValueError("Feedback could not be stored")
             item.update(status="rated", rating=action)
+            care = state.get("care")
+            if (item["kind"] == "focus" and care and care.get("tree") and item.get("care") == care["id"]
+                    and item.get("priority") in care["kinds"]):
+                key = item["priority"]
+                weights = care.setdefault("feedback", {})
+                weights[key] = max(-3, min(3, weights.get(key, 0) + (1 if action == "useful" else -1)))
             if item["kind"] == "focus" and state.get("focus") and action == "missed":
                 state["focus"].pop("priority", None)
                 state["focus"]["seen"] = ""

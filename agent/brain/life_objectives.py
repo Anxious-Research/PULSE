@@ -288,7 +288,7 @@ def _advance(state, item, now):
         if item["status"] == "staged":
             previous, learned = item["previous"], item["learned"]
         else:
-            previous = _procedures(item["criteria"]) if item["recipe"] == "function" else []
+            previous = _procedures(item["criteria"]) if item["recipe"] in ("function", "examples") else []
             learned = (item["recipe"] == "csv" and not state.get("csv_frozen")
                        and "strict dialect v2" in _procedures(CSV_GOAL))
         result = transform(item["recipe"], raw, learned, previous)

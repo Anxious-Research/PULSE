@@ -61,7 +61,10 @@ def review_if_due(now=None):
     if 0 <= now - log.get("checked", -1000) < 900:
         return
     vault, state = _source()
-    summary = dict(**_summary(_jobs(), _open(vault, now)), brain=state)
+    jobs, intentions = _jobs(), _open(vault, now)
+    summary = dict(**_summary(jobs, intentions), brain=state)
+    from .life_workspace import review_signals
+    review_signals(now, intentions, jobs)
     history = log.get("history", [])
     if not history or history[0]["summary"] != summary:
         history.insert(0, {"at": now, "summary": summary})
@@ -94,7 +97,10 @@ def snapshot():
         heartbeat.update(status="Stopped", fresh=False)
     for i in work["items"]:
         i.pop("context", None)
-    return dict(work=work, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
+    from .life_workspace import briefing, notice
+    home = briefing(work, intentions, jobs, facts)
+    first_visit = not (_paths()[0].parent / "work.json").exists()
+    return dict(work=work, home=home, notice=notice(work), first_visit=first_visit, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
                 history=log.get("history", []), jobs=jobs, intentions=intentions,
                 gateway=bool(owns_cron_tick_for() or live_gateway_ticking()),
                 facts=facts, projects=[p["title"] for p in model.projects] if model else [],
@@ -106,6 +112,12 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     from . import life_objectives, life_autonomy
+    if action == "conversation":
+        from .life_workspace import conversation
+        return conversation(value)
+    if action in ("arrive", "workspace"):
+        from .life_workspace import arrive, connect
+        return arrive() if action == "arrive" else connect(node_id)
     if action in life_autonomy.ACTIONS:
         return life_autonomy.change(action, node_id, value)
     if action in life_objectives.ACTIONS:
@@ -215,11 +227,12 @@ def presence():
     states = [item["status"] for item in state["items"]]
     objectives = state.get("objectives", [])
     alerts = [dict(id=i["id"], at=i["finished"], kind="message")
-              for i in state["items"] if i["kind"] == "focus" and i["status"] == "review"]
+              for i in state["items"] if (i["kind"] == "focus" or i.get("initiative")) and i["status"] == "review"]
     alerts.extend(dict(id=i["id"], at=i["verified"], kind="verified")
                   for i in objectives if i.get("verified") and i["status"] in ("verified", "watching"))
     alert = max(alerts, key=lambda a: a["at"], default=None)
-    return dict(enabled=True, checkIn=any(a["kind"] == "message" for a in alerts),
+    from .life_workspace import notice
+    return dict(enabled=True, notice=notice(state), checkIn=any(a["kind"] == "message" for a in alerts),
                 alert=alert if state.get("alerts") else None, heartbeat=tick_status(state, log, time.time()), objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
                 verified=sum(bool(i.get("verified")) for i in objectives), paused=is_engaged(), ready=states.count("review"),
                 working="working" in states, queued=states.count("queued"),

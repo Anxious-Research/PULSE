@@ -1,0 +1,86 @@
+.pulse-orb {
+  width: clamp(86px, 15vh, 148px);
+  aspect-ratio: 1;
+  flex: none;
+  --turn: 24s;
+  --breath: 5.6s;
+  --scale: 1;
+}
+.pulse-orb[data-state='listening'],
+.pulse-orb:hover {
+  --turn: 16s;
+  --breath: 3.8s;
+  --scale: 1.075;
+}
+.pulse-orb[data-state='working'] {
+  --turn: 8s;
+  --breath: 2.4s;
+}
+.pulse-orb > svg {
+  transform: translate(var(--lean-x, 0px), var(--lean-y, 0px)) scale(var(--scale));
+  transition: transform 450ms ease-out;
+}
+.pulse-orb-body,
+.pulse-orb-layer,
+.pulse-orb-core {
+  transform-origin: 60px 60px;
+}
+.pulse-orb-body {
+  animation: pulse-breathe var(--breath) ease-in-out infinite;
+}
+.pulse-orb-layer {
+  animation: pulse-orbit var(--turn) linear infinite;
+}
+.pulse-orb-layer.layer-1 {
+  animation-duration: calc(var(--turn) * 0.71);
+  animation-direction: reverse;
+  animation-delay: -5s;
+}
+.pulse-orb-layer.layer-2 {
+  animation-duration: calc(var(--turn) * 1.4);
+  animation-delay: -9s;
+}
+.pulse-orb-core {
+  animation: pulse-breathe var(--breath) ease-in-out infinite reverse;
+}
+@keyframes pulse-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse-breathe {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.74;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+.pulse-orb[data-state='paused'] {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.pulse-orb[data-state='paused'] * {
+  animation-play-state: paused;
+}
+.pulse-orb[data-state='paused'] > svg {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-orb * {
+    animation: none;
+    transition: none;
+  }
+  .pulse-orb > svg {
+    transform: none;
+  }
+  .pulse-orb-layer.layer-1 {
+    transform: rotate(55deg);
+  }
+  .pulse-orb-layer.layer-2 {
+    transform: rotate(-60deg);
+  }
+}

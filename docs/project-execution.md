@@ -10,9 +10,17 @@ Base audit at 208d6c36. Only the paths listed below were inspected. The old BRAI
 | Reliability (E, M) | Gateway.run starts InProcessCronScheduler. Profile tick checks stop, drain and ownership before Life. Heartbeat and conversation goals provide no file checkpoint. | Reconcile staged writes under existing Life lock. Exercise real interruptions, revocation and an elapsed-time soak. | PARTIAL |
 | Delivery (L) | Electron → serve → scoped Life REST. Source update_cmd refreshes Python and Desktop. | Keep UI in Projects. Verify isolated source build, Git and update path. | PARTIAL |
 
+## Chat and project continuity
+
+The local Desktop starts reviews on first use. After a main chat submission is accepted, recognized requests flow through the profile-scoped Life route. The owner picks and authorizes a folder in the existing chat. The same scheduler and locked queue do the work. No second service or separate database is involved. Results and pending requests flow back through presence and the normal per-turn Brain context. Read [PULSE on your Mac](pulse-life.md) for limits.
+
+A project grant adds nested discovery and recognition of Python contracts in `test_*.py` and `*_test.py`. Direct, literal string equality assertions in top-level test functions form examples. There must be one target and at least three distinct inputs. The worker never imports the file. It searches the existing text operation grammar, runs the generated helper in an isolated interpreter on matched examples, verifies the output on disk, and stores the method in Brain. Explicit `*.examples.json` files can use the same text spec as a manual function objective. Prior methods are tried first on later contracts. A matching example set does not establish general correctness.
+
+Run the focused backend checks with `scripts/run_tests.sh tests/test_brain_autonomy.py tests/test_brain_life.py tests/test_brain_objectives.py`. For the normal chat path, use `PULSE_E2E_WORKSPACE=1 PULSE_TEST_NORMAL_CHAT=1` with the existing Desktop Life Playwright test. The chat provider is a fixture. The local project scheduler, filesystem and example verification are real. The native folder picker is substituted for the temporary test folder.
+
 ## Using delegated work
 
-Update the existing source installation with `pulse update --channel main`. Reopen Desktop, enable Life and open Projects. Use **Choose folder → Use folder**. The optional **Use with checks** adds the old README and TESTPLAN check. An existing metadata grant never becomes a content grant on upgrade.
+Update the existing source installation with `pulse update --channel main`. Reopen Desktop and open **Activity → Projects**. Resume if previously paused. Use **Choose folder → Use folder**. The optional **Use with checks** adds the old README and TESTPLAN check. An existing metadata grant never becomes a content grant on upgrade.
 
 1. Choose **New objective**. Provide a short request, a relative file name and optional priority, target time or prerequisite. A target time orders eligible tasks. It does not guarantee delivery. Prerequisites wait for verified work, and the user can stop dependents.
 2. Select **Review plan**. Check the exact action, folder, file and frequency. Clarify or cancel if the plan misses any requirement. The request selects a bounded recipe. Arbitrary natural language constraints cannot be enforced. Only **Approve and queue** grants permission.
@@ -113,3 +121,11 @@ The previous worker depended on a target filename or a reminder watch. The same 
 A selected regression run across 54 files passed 866 tests with two skips. A further run of the autonomy module passed all 11 cases including the legacy-profile check added after that suite. The original seven-day, real login and sleep/wake checks remain open.
 
 Desktop build and 38 selected frontend tests passed. In separate Electron runs, the local 4B model identified the Intel tester task in the check-in and the owner saved a reply in Brain. The lightweight model also passed the reply flow. A first-window timeout occurred in the separate project case, which passed on retry in 28 seconds. A small model proposed CSV for a notes-only goal. The new category check falls back to owner order on recognized conflicts. It is a limited keyword check, not general language understanding.
+
+## Desktop integration check after the chat-first change
+
+**VERIFIED** on macOS arm64 with a disposable profile. The normal composer accepted an ongoing project request, displayed a folder question, required a grant, generated a Python helper from three literal assertions, and preserved the source. A fourth input produced the expected result. The same chat showed the verified result. Command-N opened a new chat with the orb and the same evidence. The test observed a changing computed rotation. The chat response came from a mock inference provider. This test checks routing, execution and evidence continuity. It does not measure model reasoning quality.
+
+**VERIFIED** for 53 selected backend tests and eight interface mode tests. A separate learning fixture reused a successful text transformation on the first attempt with a new contract. Replaying the same reminder produced one local briefing in a controlled worker test.
+
+**PARTIAL** for general assistance. A single project root can contain several subprojects. The scanner recognizes specific file formats and the worker supports the transformations above. Intent recognition is phrase-based. Arbitrary app operation, open-ended software delivery, private model equivalence and long-term unattended reliability remain unverified.

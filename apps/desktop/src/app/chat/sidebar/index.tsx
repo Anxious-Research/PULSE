@@ -216,7 +216,7 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
   },
   {
     id: 'life',
-    label: 'Life',
+    label: 'Activity',
     icon: props => <Codicon name="pulse" {...props} />,
     route: LIFE_ROUTE
   },
