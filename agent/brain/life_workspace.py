@@ -177,6 +177,9 @@ def briefing(state, intentions, jobs, facts):
 
 
 def notice(state):
+    alert = state.get("calendar_notice")
+    if alert and time.time() - alert["at"] < 300:
+        return dict(id=alert["id"], text=alert["text"])
     now = time.time()
     request = state.get("request")
     if request and not state.get("care") and now-request["at"] < 86400:
@@ -207,6 +210,10 @@ def conversation(text):
     if not text or len(text) > 500 or not work._allowed():
         return {"ok": True}
     lower = text.casefold()
+    from .life_mac import configure
+    result = configure(lower)
+    if result:
+        return result
     if re.match(r"^(?:please )?(?:pause|stop) (?:all )?background work[.!]?$", lower) or re.fullmatch(
             r"background (?:ka )?(?:kaam|work) (?:rok do|band karo)[.!]?", lower):
         work.change("pause", "", "")

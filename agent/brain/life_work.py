@@ -79,6 +79,9 @@ def change(action, key, value):
             (directory() / "enabled").touch(mode=0o600)
             log(state, "Local reviews enabled", now)
             return
+        if action in ("clear", "unwatch"):
+            state.pop("calendar", None)
+            state.pop("calendar_notice", None)
         if action == "clear":
             state.update(items=[], log=[], watch=0, continuous=False, proactive=False, seen="", signal="")
             state.pop("focus", None)
@@ -364,6 +367,8 @@ def work_once():
     now = int(time.time())
     from .life_objectives import advance
     from .life_autonomy import scan, reflect, checked_priority
+    from .life_mac import prepare
+    prepare(now)
     scan(now)
     advance()
     reflect(now)
