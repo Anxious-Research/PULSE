@@ -97,6 +97,9 @@ def change(action, node_id="", value=""):
     from .prospects import cancel_intention, complete_intention
     from .user_model import facts_for_scope, supersede_user_fact
 
+    from . import life_objectives
+    if action in life_objectives.ACTIONS:
+        return life_objectives.change(action, node_id, value)
     flag, _ = _paths()
     if action in ("durable", "volatile"):
         path = flag.parent / "durable"
@@ -106,7 +109,7 @@ def change(action, node_id="", value=""):
         else:
             path.unlink(missing_ok=True)
     elif action in ("enable", "pause", "assign", "watch", "unwatch", "retry",
-                    "monitor", "forget_project", "watch_continuous", "cancel_work", "clear", "useful", "missed"):
+                    "select_project", "monitor", "forget_project", "watch_continuous", "cancel_work", "clear", "useful", "missed"):
         from .life_work import change as change_work
         change_work(action, node_id, value)
     else:
@@ -148,7 +151,11 @@ def schedule_pass():
     from .life_work import read
     state = read()
     project = state.get("project")
-    if (project and not 0 <= time.time() - project["checked"] < 300) or state.get("continuous"):
+    from .life_objectives import due
+    if due(state, time.time()):
+        start_work()
+        return
+    if (project and project.get("metadata", True) and not 0 <= time.time() - project["checked"] < 300) or state.get("continuous"):
         start_work()
         return
     if state.get("watch", 0) <= time.time() and not any(
@@ -187,8 +194,12 @@ def presence():
     state = read()
     history = _review_log().get("history", [])
     states = [item["status"] for item in state["items"]]
-    return dict(enabled=True, paused=is_engaged(), ready=states.count("review"),
+    objectives = state.get("objectives", [])
+    return dict(enabled=True, objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
+                verified=sum(bool(i.get("verified")) for i in objectives), paused=is_engaged(), ready=states.count("review"),
                 working="working" in states, queued=states.count("queued"),
-                blocked=states.count("blocked"), watching=bool(state.get("project") or state.get("continuous") or state["watch"] > time.time()),
+                blocked=states.count("blocked"), watching=bool((state.get("project") and state["project"].get("metadata", True))
+                              or any(i["status"] == "watching" for i in objectives)
+                              or state.get("continuous") or state["watch"] > time.time()),
                 projectIssue=bool(state.get("project") and not state["project"]["ok"]),
                 last=history[0]["summary"] if history else None)

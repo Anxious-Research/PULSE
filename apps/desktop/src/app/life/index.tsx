@@ -11,6 +11,8 @@ import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Panel } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
 
+import { type Objective, Objectives } from './objectives'
+
 type Summary = { failed: number; due: number; pending: number; scheduled: number }
 type Draft = {
   id: string
@@ -25,7 +27,9 @@ type Draft = {
 }
 type Life = {
   work: {
-    project?: { path: string; checked: number; report: string; ok: boolean }
+    project?: { metadata?: boolean; path: string; checked: number; report: string; ok: boolean }
+    objectives?: Objective[]
+    csv_frozen?: boolean
     continuous?: boolean
     model: string
     items: Draft[]
@@ -64,7 +68,8 @@ function useLife(live = false) {
   })
   const cache = useQueryClient()
   const change = useMutation({
-    mutationFn: (body: Record<string, string>) => pulseApi({ ...request, method: 'POST', body }),
+    mutationFn: (body: Record<string, string>) =>
+      pulseApi<{ token?: string; criteria?: string }>({ ...request, method: 'POST', body }),
     onSuccess: async () => {
       await Promise.all([
         query.refetch(),
@@ -91,6 +96,8 @@ type Presence = {
   blocked: number
   watching: boolean
   projectIssue?: boolean
+  verified?: number
+  objectiveIssues?: number
   last: Summary | null
 }
 
@@ -119,15 +126,19 @@ export function LifeIntro({ children }: { children: ReactNode }) {
         : d.queued
           ? 'Queued'
           : 'Available'
-  const available = d.ready
-    ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
-    : d.projectIssue
-      ? 'Your project check needs attention.'
-      : d.blocked
-        ? 'A task needs your attention.'
-        : d.last
-          ? headline(d.last)
-          : 'What would you like to work on?'
+  const available = d.objectiveIssues
+    ? 'A delegated objective needs attention.'
+    : d.verified
+      ? 'Verified project results are ready in Life.'
+      : d.ready
+        ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
+        : d.projectIssue
+          ? 'Your project check needs attention.'
+          : d.blocked
+            ? 'A task needs your attention.'
+            : d.last
+              ? headline(d.last)
+              : 'What would you like to work on?'
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-3 py-6 text-center">
       <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground">
@@ -185,14 +196,18 @@ function LifeView() {
   const watch = work.continuous || work.watch > Date.now() / 1000
   const ready = work.items.filter(i => i.status === 'review').length
   const running = work.items.find(i => i.status === 'working')
-  const active = work.items.some(i => i.status === 'queued')
+  const active =
+    work.items.some(i => i.status === 'queued') ||
+    work.objectives?.some(i => ['queued', 'waiting', 'staged', 'learning'].includes(i.status))
   const state = !enabled
     ? 'Paused'
     : running
       ? 'Drafting'
       : active
         ? 'Queued'
-        : watch || work.project
+        : watch ||
+            work.objectives?.some(i => i.status === 'watching') ||
+            (work.project && work.project.metadata !== false)
           ? 'Observing'
           : 'Available'
   const send = (action: string, id = '', value = '') => change.mutate({ action, id, value })
@@ -260,7 +275,14 @@ function LifeView() {
                 <ArrowUpRight size={13} />
               </button>
             </div>
-            {work.project && (
+            {!!work.objectives?.length && (
+              <button className="mb-3 block text-left text-sm hover:underline" onClick={() => setTab('Projects')}>
+                {work.objectives.filter(i => i.verified).length} verified ·{' '}
+                {work.objectives.filter(i => i.status === 'blocked').length} blocked · View delegated work{' '}
+                <ArrowUpRight className="inline" size={13} />
+              </button>
+            )}
+            {work.project && work.project.metadata !== false && (
               <button className="mb-5 block text-left text-sm hover:underline" onClick={() => setTab('Projects')}>
                 {work.project.report} <ArrowUpRight className="inline" size={13} />
               </button>
@@ -380,24 +402,26 @@ function LifeView() {
         {tab === 'Projects' && (
           <>
             <section className={box}>
-              <h2>Project check</h2>
+              <h2>Project folder</h2>
               {work.project ? (
                 <>
                   <p className="text-sm">{work.project.path}</p>
                   <p className="text-sm">{work.project.report}</p>
-                  <p className={hint}>
-                    Last checked {date(work.project.checked)} ·{' '}
-                    {enabled ? 'Checks every five minutes while active' : 'Paused'}
-                  </p>
+                  {work.project.metadata !== false && (
+                    <p className={hint}>
+                      Last checked {date(work.project.checked)} ·{' '}
+                      {enabled ? 'Checks every five minutes while active' : 'Paused'}
+                    </p>
+                  )}
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => send('forget_project')}>
-                    Stop and forget folder
+                    Stop all and forget folder
                   </Button>
                 </>
               ) : (
                 <>
                   <p className={hint}>
-                    Check whether README.md and TESTPLAN.md exist and are nonempty in one folder every five minutes
-                    until stopped. Only file metadata is checked. No content is opened or changed.
+                    Choose a local folder for delegated work. Each input file requires separate approval. Optional
+                    checks inspect README.md and TESTPLAN.md metadata every five minutes.
                   </p>
                   {ambientOwnerConnectionId() === 'local' ? (
                     <>
@@ -425,10 +449,25 @@ function LifeView() {
                             size="sm"
                             disabled={busy || !enabled}
                             onClick={() =>
+                              change.mutate(
+                                { action: 'select_project', value: folder },
+                                { onSuccess: () => setFolder('') }
+                              )
+                            }
+                          >
+                            Use folder
+                          </Button>
+                        )}
+                        {folder && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy || !enabled}
+                            onClick={() =>
                               change.mutate({ action: 'monitor', value: folder }, { onSuccess: () => setFolder('') })
                             }
                           >
-                            Start checks
+                            Use with checks
                           </Button>
                         )}
                       </div>
@@ -440,6 +479,17 @@ function LifeView() {
               )}
             </section>
             <section className={box}>
+              {work.project && ambientOwnerConnectionId() === 'local' && (
+                <Objectives
+                  key={work.project.path}
+                  path={work.project.path}
+                  items={work.objectives ?? []}
+                  enabled={enabled}
+                  busy={busy}
+                  frozen={!!work.csv_frozen}
+                  submit={body => change.mutateAsync(body)}
+                />
+              )}
               <h2>Commitments</h2>
               {!data.intentions.length && (
                 <p className={hint}>No open commitments returned. Ask PULSE for a reminder in chat.</p>

@@ -91,16 +91,21 @@ def change(action, key, value):
             return
         if action == "forget_project":
             state.pop("project", None)
+            state.pop("objectives", None)
             log(state, "Project checks stopped", now)
             return
         if not _allowed():
             raise ValueError("Resume Life before requesting work")
-        if action == "monitor":
+        if action in ("monitor", "select_project"):
             from .life_project import approve, check
             if state.get("project"):
                 raise ValueError("Stop the current check first")
             state["project"] = approve(value)
-            check(state, now)
+            if action == "monitor":
+                check(state, now)
+            else:
+                state["project"].update(metadata=False, checked=now, ok=True, report="Only approved objectives run")
+                log(state, "Project selected · no file access granted", now)
             return
         if action in ("assign", "watch", "watch_continuous"):
             if key not in MODELS:
@@ -277,6 +282,8 @@ def _claim(now):
         for item in sorted(state["items"], key=lambda i: (i["kind"] != "draft", i["created"])):
             if item["status"] != "queued":
                 continue
+            if now < item.get("retry_at", 0):
+                continue
             if now >= item["expires"]:
                 item.update(status="blocked", reason="Expired · renew before running")
                 continue
@@ -301,7 +308,7 @@ def project_if_due(now):
     from .life_project import check
     def due(state):
         project = state.get("project")
-        return project and not 0 <= now - project["checked"] < 300
+        return project and project.get("metadata", True) and not 0 <= now - project["checked"] < 300
 
     if _allowed() and due(read()):
         with edit() as state:
@@ -313,6 +320,8 @@ def work_once():
     if not _allowed() or not (directory() / "work.json").exists():
         return
     now = int(time.time())
+    from .life_objectives import advance
+    advance()
     project_if_due(now)
     current = read()
     if (current.get("continuous") or current["watch"] > now) and now - current.get("last_scan", 0) >= 300:
@@ -347,5 +356,10 @@ def work_once():
         now = int(time.time())
         if not _allowed() or now >= min(item["expires"], task["started"] + LEASE):
             outcome = dict(status="blocked", reason="Expired or paused · output discarded")
+        if (outcome["status"] == "blocked" and outcome["reason"].startswith("Check Ollama")
+                and task["kind"] == "triage" and task["attempts"] < 4 and _allowed()
+                and now + 60 < task["expires"]):
+            outcome.update(status="queued", reason="Local provider unavailable · retry scheduled",
+                           retry_at=now + 60 * 2 ** task["attempts"])
         item.update(outcome, finished=now)
         log(state, "Draft ready for review" if item["status"] == "review" else item["reason"], now)
