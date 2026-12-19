@@ -345,6 +345,10 @@ def handle_computer_use(args: Dict[str, Any], **kwargs) -> Any:
     scopes = ([action] if action in _ACTIONS and _ACTIONS[action].destructive else []) + (
         ["bring_to_front"] if args.get("bring_to_front") or (action == "focus_app" and args.get("raise_window")) else [])
     for scope in scopes:
+        if scope == action and kwargs.get("before_desktop_input"):
+            from agent.brain.life_inputs import authorized
+            if authorized(args, session_id):
+                continue
         if (err := _request_approval(scope, args)) is not None:
             return err
     # Acquire separately so startup errors retain the install hint; the stack

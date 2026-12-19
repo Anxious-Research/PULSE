@@ -116,6 +116,9 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     from . import life_objectives, life_autonomy
+    if action == "life_route":
+        from .life_gateway import select
+        return select(node_id, value)
     if action == "desktop_grant":
         from .life_desktop import grant
         return grant(value)

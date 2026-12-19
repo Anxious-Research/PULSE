@@ -1,11 +1,10 @@
-"""Local drafting and proactive triage on the profile's existing scheduler.
+"""Gateway drafting and proactive triage on the profile's existing scheduler.
 
 A draft is data, never a tool call. Only user ratings enter procedural memory.
 """
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
 import re
 import shutil
@@ -18,7 +17,7 @@ from pulse_constants import get_pulse_home
 from utils import atomic_json_write
 import sqlite3
 
-MODELS = ("qwen3.5:0.8b", "qwen3.5:4b", "qwen3:0.6b")
+MODELS = ("Gateway",)
 LEASE = 180
 
 
@@ -122,8 +121,8 @@ def change(action, key, value):
                 log(state, "Project selected · no file access granted", now)
             return
         if action in ("assign", "watch", "watch_continuous"):
-            if key not in MODELS:
-                raise ValueError("Select an installed local model")
+            if key not in (*MODELS, state["model"]):
+                raise ValueError("Choose the gateway model")
             if action == "assign":
                 if not 1 <= len(value.strip()) <= 1600:
                     raise ValueError("Brief must be 1–1600 characters")
@@ -172,29 +171,13 @@ def change(action, key, value):
             raise ValueError("Action expired")
 
 
-def _ollama(path, body=None):
-    # No proxies, redirects, cloud models, tool definitions or credential forwarding.
-    conn = http.client.HTTPConnection("127.0.0.1", 11434, timeout=90)
-    try:
-        conn.request("POST" if body else "GET", path, json.dumps(body) if body else None,
-                     {"Content-Type": "application/json"})
-        response = conn.getresponse()
-        if response.status != 200:
-            raise ValueError("Local model unavailable")
-        return json.loads(response.read(256 * 1024))
-    finally:
-        conn.close()
-
-
 def _category(kind):
     from .life_autonomy import GOALS
     return GOALS[kind]
 
 
 def generate(model, text, method, *, choices=(), conversation=False):
-    if model not in MODELS or not any(m.get("name") == model and not m.get("remote_host")
-                                      for m in _ollama("/api/tags")["models"]):
-        raise ValueError("Choose an installed local model")
+    from .life_gateway import complete
     # A proposal may be reviewed without a network connection. Keep the model
     # grounded in the brief, especially on small local models.
     instruction = (
@@ -231,18 +214,16 @@ def generate(model, text, method, *, choices=(), conversation=False):
             "Set the priority field silently based on the owner's focus. "
             "Use default if unrelated. This changes ordering only. "
             + json.dumps({k: _category(k) for k in choices}) + " ")
-    result = _ollama("/api/chat", {
-        "model": model, "stream": False, "think": False, "keep_alive": "2m",
+    result = complete({
         "format": {"type": "object", "properties": fields,
                    "required": list(fields), "additionalProperties": False},
-        "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 600},
         "messages": [
             {"role": "system", "content": instruction + method},
             {"role": "user", "content": text}
         ]})
     content = result["message"]["content"].strip()
     if not result.get("done") or result.get("done_reason") == "length" or not content:
-        raise ValueError("Incomplete local response")
+        raise ValueError("Incomplete gateway response")
     parsed = json.loads(content)
     draft, verify = parsed["draft"].strip(), parsed["verify"].strip()
     if not draft or not verify:
@@ -348,7 +329,7 @@ def _claim(now):
             state["calls"].append(now)
             item.update(status="working", started=now, token=uuid.uuid4().hex, attempts=item["attempts"]+1)
             item.pop("reason", None)
-            log(state, "Local model requested · "+item["model"], now)
+            log(state, "Gateway model requested · "+item["model"], now)
             return item.copy()
 
 
@@ -410,10 +391,10 @@ def work_once():
             content, priority = generate(task["model"], prompt, method), None
         outcome = dict(status="review", output=content, method=method, priority=priority)
     except ValueError as exc:
-        reason = str(exc) if str(exc).startswith("Draft conflicts") else "Check Ollama and the selected model, then retry"
+        reason = str(exc) if str(exc).startswith("Draft conflicts") else "Check gateway and the selected model, then retry"
         outcome = dict(status="blocked", reason=reason)
     except (OSError, KeyError, TypeError, AttributeError, http.client.HTTPException):
-        outcome = dict(status="blocked", reason="Check Ollama and the selected model, then retry")
+        outcome = dict(status="blocked", reason="Check gateway and the selected model, then retry")
     with edit() as state:
         item = next((i for i in state["items"] if i.get("token") == task["token"]), None)
         if not item or item["status"] != "working":
@@ -421,10 +402,10 @@ def work_once():
         now = int(time.time())
         if not _allowed() or now >= min(item["expires"], task["started"] + LEASE):
             outcome = dict(status="blocked", reason="Expired or paused · output discarded")
-        if (outcome["status"] == "blocked" and outcome["reason"].startswith("Check Ollama")
+        if (outcome["status"] == "blocked" and outcome["reason"].startswith("Check gateway")
                 and task["kind"] in ("triage", "focus") and task["attempts"] < 4 and _allowed()
                 and now + 60 < task["expires"]):
-            outcome.update(status="queued", reason="Local provider unavailable · retry scheduled",
+            outcome.update(status="queued", reason="Gateway unavailable · retry scheduled",
                            retry_at=now + 60 * 2 ** task["attempts"])
         item.update(outcome, finished=now)
         if outcome["status"] == "review":
@@ -434,7 +415,7 @@ def work_once():
                     and item.get("priority") in care["kinds"]):
                 focus["priority"] = item["priority"]
                 focus["care"] = care["id"]
-                log(state, "Local model prioritized " + item["priority"] + " for this focus", now)
+                log(state, "Gateway model prioritized " + item["priority"] + " for this focus", now)
             elif item["kind"] == "focus" and focus:
                 focus.pop("priority", None)
         message = "PULSE checked in" if task["kind"] == "focus" else "Draft ready for review"

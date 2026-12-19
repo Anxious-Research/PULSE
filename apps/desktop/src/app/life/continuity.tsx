@@ -95,7 +95,6 @@ export function Today({
   const [text, setText] = useState('')
   const [reply, setReply] = useState('')
   const [remember, setRemember] = useState(false)
-  const [selected, setSelected] = useState(focus?.model || model)
   const [revealError, setRevealError] = useState(false)
   const latest = messages[0]
   const live = !!(enabled && heartbeat?.fresh)
@@ -163,7 +162,6 @@ export function Today({
                 disabled={busy || !enabled}
                 onClick={() => {
                   setText(focus?.text || '')
-                  setSelected(focus?.model || model)
                   setEdit(true)
                 }}
               >
@@ -186,27 +184,18 @@ export function Today({
               />
               <p className={hint}>
                 Use my active global preferences, goals, constraints, upcoming reminders, job failures and verified
-                results with local Ollama, including filenames and a sample open task from automated notes. Check in
-                when context changes. Only approved file actions can run.
+                results with your gateway model, including filenames and a sample open task from automated notes. Check
+                in when context changes. Only approved file actions can run.
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  className="mr-auto bg-transparent text-sm"
-                  value={selected}
-                  aria-label="Focus model"
-                  onChange={e => setSelected(e.target.value)}
-                >
-                  {['qwen3.5:0.8b', 'qwen3.5:4b', 'qwen3:0.6b'].map(m => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
+                <span className={hint}>{model}</span>
                 <Button size="sm" variant="ghost" onClick={() => setEdit(false)}>
                   Cancel
                 </Button>
                 <Button
                   size="sm"
                   disabled={busy || !enabled || !text.trim()}
-                  onClick={() => void submit('follow', selected, text)}
+                  onClick={() => void submit('follow', model, text)}
                 >
                   Follow this focus
                 </Button>
@@ -221,7 +210,7 @@ export function Today({
             <>
               <p className="whitespace-pre-wrap break-words text-base leading-6">{focus.text}</p>
               <p className={hint}>
-                {focus.model} · Local
+                {model} · Gateway
                 {focus.priority && care?.kinds.includes(focus.priority)
                   ? ' · First priority: ' + labels[focus.priority]
                   : ''}

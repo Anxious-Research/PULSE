@@ -31,8 +31,8 @@ export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean;
           <p className="break-all text-sm font-medium">{folder}</p>
           <p className="my-2 text-xs leading-relaxed text-muted-foreground">
             I’ll check Markdown, Python, CSV and JSON in this folder and subfolders as files change. I can extract
-            tasks, clean data, fix syntax and build text helpers from tests. I’ll use local Ollama and save separate
-            results.
+            tasks, clean data, fix syntax and build text helpers from tests. I’ll use your selected gateway model and
+            save separate results.
           </p>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFolder('')}>
             Cancel
@@ -73,7 +73,9 @@ export function Home({ data, act, busy }: { data: Life; act: Action; busy: boole
   const paused = !data.enabled || heartbeat?.status === 'Stopped'
   const hour = new Date().getHours()
   const result = work.objectives?.find(i => i.id === home?.result)
-  const working = work.items.some(i => i.status === 'working') || ['Thinking', 'Observing', 'Acting'].includes(work.desktop?.phase ?? '')
+  const working =
+    work.items.some(i => i.status === 'working') ||
+    ['Thinking', 'Observing', 'Acting'].includes(work.desktop?.phase ?? '')
   return (
     <section
       data-slot="aui_intro"
@@ -88,7 +90,7 @@ export function Home({ data, act, busy }: { data: Life; act: Action; busy: boole
           onClick={() => navigate(LIFE_ROUTE)}
         >
           <span className="font-medium tracking-[0.18em] text-foreground">PULSE</span> ·{' '}
-          {paused ? 'Paused' : working ? 'Working locally' : heartbeat?.fresh ? heartbeat.status : 'On this Mac'}
+          {paused ? 'Paused' : working ? 'Working' : heartbeat?.fresh ? heartbeat.status : 'On this Mac'}
         </button>
         <button
           aria-label={paused ? 'Resume' : 'Pause background work'}
@@ -112,13 +114,19 @@ export function Home({ data, act, busy }: { data: Life; act: Action; busy: boole
           ? 'Background work is paused. You can still chat with me.'
           : home?.message || 'What can I help with today?'}
       </p>
-      {!paused && home?.apps?.length && (
+      {!paused && work.route && !!home?.apps?.length && (
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
           {work.desktop ? (
             <>
-              <span>{work.desktop.app} · {work.desktop.phase}</span>
+              <span>
+                {work.desktop.app} · {work.desktop.phase}
+              </span>
               {work.desktop.result && /\/finding-[a-f0-9]{64}\.txt$/.test(work.desktop.result) && (
-                <Button size="sm" variant="ghost" onClick={() => void window.pulseDesktop?.revealPath?.(work.desktop!.result!)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void window.pulseDesktop?.revealPath?.(work.desktop!.result!)}
+                >
                   Show finding
                 </Button>
               )}
@@ -128,17 +136,30 @@ export function Home({ data, act, busy }: { data: Life; act: Action; busy: boole
             </>
           ) : (
             <>
-              <select className="rounded-md border bg-background p-2" aria-label="App for background work"
-                value={app} onChange={event => setApp(event.target.value)}>
+              <select
+                className="rounded-md border bg-background p-2"
+                aria-label="App for background work"
+                value={app}
+                onChange={event => setApp(event.target.value)}
+              >
                 <option value="">Choose a Mac app</option>
-                {home.apps.map(name => <option key={name} value={name}>{name}</option>)}
+                {home.apps.map(name => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
               </select>
-              {app && <>
-                <Button size="sm" disabled={busy} onClick={() => void act({ action: 'desktop_grant', value: app })}>
-                  Allow background work
-                </Button>
-                <span className="basis-full">Read visible controls, navigate and save findings locally until stopped. Other inputs require your review.</span>
-              </>}
+              {app && (
+                <>
+                  <Button size="sm" disabled={busy} onClick={() => void act({ action: 'desktop_grant', value: app })}>
+                    Allow background work
+                  </Button>
+                  <span className="basis-full">
+                    Read visible controls, navigate and save findings locally until stopped. Other inputs require your
+                    review.
+                  </span>
+                </>
+              )}
             </>
           )}
         </div>

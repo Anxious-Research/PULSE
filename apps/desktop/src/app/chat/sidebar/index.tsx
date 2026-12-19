@@ -216,7 +216,7 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
   },
   {
     id: 'life',
-    label: 'Activity',
+    label: 'Life',
     icon: props => <Codicon name="pulse" {...props} />,
     route: LIFE_ROUTE
   },
@@ -259,8 +259,7 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
     label: '',
     icon: props => <Codicon name="remote-explorer" {...props} />,
     route: STARMAP_ROUTE,
-    keybindActionId: 'nav.starmap',
-    tier: 'advanced'
+    keybindActionId: 'nav.starmap'
   }
 ]
 
@@ -1688,10 +1687,23 @@ export function ChatSidebar({
                       item.keybindActionId
                         ? {
                             children: (
-                              <TipKeybindLabel actionId={item.keybindActionId} text={s.nav[item.id] ?? item.label} />
+                              <TipKeybindLabel
+                                actionId={item.keybindActionId}
+                                text={
+                                  item.id === 'life'
+                                    ? 'Life'
+                                    : item.id === 'starmap'
+                                      ? 'Brain'
+                                      : (s.nav[item.id] ?? item.label)
+                                }
+                              />
                             )
                           }
-                        : (s.nav[item.id] ?? item.label)
+                        : item.id === 'life'
+                          ? 'Life'
+                          : item.id === 'starmap'
+                            ? 'Brain'
+                            : (s.nav[item.id] ?? item.label)
                     }
                     type="button"
                   >
@@ -1706,7 +1718,7 @@ export function ChatSidebar({
                         Its own `sidebar-nav-` namespace: the overlay nav owns
                         `nav-<id>`, and both are on screen with Settings open. */}
                     <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>
-                      {s.nav[item.id] ?? item.label}
+                      {item.id === 'life' ? 'Life' : item.id === 'starmap' ? 'Brain' : (s.nav[item.id] ?? item.label)}
                     </span>
                     {isNewSession && (
                       <KbdGroup
@@ -1725,7 +1737,15 @@ export function ChatSidebar({
                     {isNewSession || item.route ? (
                       <ContextMenu>
                         <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
-                        <ContextMenuContent aria-label={s.nav[item.id] ?? item.label}>
+                        <ContextMenuContent
+                          aria-label={
+                            item.id === 'life'
+                              ? 'Life'
+                              : item.id === 'starmap'
+                                ? 'Brain'
+                                : (s.nav[item.id] ?? item.label)
+                          }
+                        >
                           <SplitSubmenu
                             kit={CONTEXT_SPLIT_KIT}
                             label={s.row.openInSplit}

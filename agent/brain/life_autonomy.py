@@ -106,8 +106,8 @@ def change(action, key, value):
             last["answered"] = True
             work.log(state, "Reply received" + (" · preference saved" if action == "remember_reply" else ""), now)
         if action == "follow":
-            if key not in work.MODELS or not 1 <= len(value.strip()) <= 500:
-                raise ValueError("Enter a focus and choose a local model")
+            if key not in (*work.MODELS, state["model"]) or not 1 <= len(value.strip()) <= 500:
+                raise ValueError("Enter a focus and choose a gateway model")
             state["items"] = [i for i in state["items"] if i["kind"] != "focus"]
             if len(state["items"]) >= 30:
                 raise ValueError("Clear an older draft first")

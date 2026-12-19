@@ -1,9 +1,11 @@
 """Single-use desktop actions bound to an observed window and owner decision."""
+from contextvars import ContextVar
 import time
 import uuid
 
 from . import life_work as work
 
+_current = ContextVar("life_desktop_command", default=None)
 EDIT = ("click", "double_click", "right_click", "type", "set_value", "key", "drag")
 KEYS = {"tab", "return", "escape", "space", "left", "right", "down", "up", "cmd+s", "cmd+f", "cmd+z"}
 
@@ -71,3 +73,32 @@ def consume(job, fingerprint):
         live.pop("pending")
         live.update(seen=fingerprint, phase="Acting", reconsider=int(time.time()) + 1800)
         return request["args"]
+
+
+def dispatch(job, command, call, check):
+    """Pass only the current reviewed command or app navigation to the driver."""
+    check(job)
+    args = dict(command, app=job["app"], delivery_mode="background")
+    token = _current.set((job, args.copy(), check))
+    try:
+        return call(args, session_id=job["lease"], before_desktop_input=lambda: check(job))
+    finally:
+        _current.reset(token)
+
+
+def authorized(args, session_id):
+    current = _current.get()
+    if not current:
+        return False
+    job, expected, check = current
+    if session_id != job["lease"] or args != expected or args.get("delivery_mode") != "background":
+        return False
+    check(job)
+    from tools.approval import _unattended_contexts
+    if any(ctx.mode() == "deny" for ctx in _unattended_contexts()):
+        return False
+    pending = job.get("pending")
+    if pending:
+        return (pending.get("approved") and pending["expires"] > time.time() and
+                expected == dict(pending["args"], app=job["app"], delivery_mode="background"))
+    return args["action"] in ("scroll", "click")

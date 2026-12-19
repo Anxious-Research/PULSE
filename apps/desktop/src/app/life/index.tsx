@@ -4,6 +4,7 @@ import { Activity, ArrowUpRight, Check, CirclePause, Feather, Play, RefreshCw } 
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import { $currentModel, $currentProvider } from '@/store/session'
 import { pickProjectFolder } from '@/store/projects'
 import { ambientOwnerConnectionId, $apiRequestScope, capabilityScoped, pulseApi } from '@/api/client'
 import { CRON_ROUTE, STARMAP_ROUTE, LIFE_ROUTE } from '@/app/routes'
@@ -36,7 +37,13 @@ export type Life = {
   home?: { message: string; result?: string; apps?: string[] }
   heartbeat?: Heartbeat
   work: {
-    desktop?: { app: string; result?: string; phase: string; pending?: { id: string; description: string; expires: number; approved: boolean } }
+    desktop?: {
+      app: string
+      result?: string
+      phase: string
+      pending?: { id: string; description: string; expires: number; approved: boolean }
+    }
+    route?: { provider: string; model: string }
     care?: Care
     focus?: Focus
     alerts?: boolean
@@ -84,7 +91,8 @@ function useLife(live = false) {
     refetchInterval: live
       ? q =>
           q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ||
-          q.state.data?.work?.desktop || q.state.data?.work?.focus?.reply
+          q.state.data?.work?.desktop ||
+          q.state.data?.work?.focus?.reply
             ? 8000
             : 30000
       : false,
@@ -113,8 +121,59 @@ function headline(s: Summary) {
 
 export function LifeIntro({ children }: { children: ReactNode }) {
   const scope = useStore($apiRequestScope)
-  if (ambientOwnerConnectionId() !== 'local') return <>{children}</>
+  if (ambientOwnerConnectionId() !== 'local') return <GatewayIntro key={JSON.stringify(scope)} fallback={children} />
   return <LocalIntro key={JSON.stringify(scope)} fallback={children} />
+}
+
+function GatewayIntro({ fallback }: { fallback: ReactNode }) {
+  const { query, change } = useLife()
+  return (
+    <>
+      {query.data?.work && <GatewayAccess data={query.data} change={change} />}
+      {fallback}
+    </>
+  )
+}
+
+function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof useLife>['change'] }) {
+  const provider = useStore($currentProvider)
+  const model = useStore($currentModel)
+  const route = data.work.route
+  const same = route && (!model || model === route.model) && (!provider || provider === route.provider)
+  return (
+    <div className="mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs text-muted-foreground">
+      {route && (
+        <span>
+          Life · {route.provider} / {route.model}
+        </span>
+      )}
+      {route && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => change.mutate({ action: 'life_route', value: '__disconnect__' })}
+        >
+          Disconnect
+        </Button>
+      )}
+      {!same && (
+        <>
+          <span>
+            Background work can send project context and approved app text to this model. Usage fees may apply.
+          </span>
+          <Button
+            size="sm"
+            disabled={change.isPending}
+            onClick={() => change.mutate({ action: 'life_route', id: provider || '', value: model || '' })}
+          >
+            Use {provider ? provider + ' / ' : ''}
+            {model || 'gateway default'}
+          </Button>
+        </>
+      )}
+      {change.isError && <span role="alert">Check your gateway connection and model selection.</span>}
+    </div>
+  )
 }
 
 function LocalIntro({ fallback }: { fallback: ReactNode }) {
@@ -122,6 +181,7 @@ function LocalIntro({ fallback }: { fallback: ReactNode }) {
   if (!query.data || query.isError) return <>{fallback}</>
   return (
     <div className="w-full">
+      <GatewayAccess data={query.data} change={change} />
       <Home data={query.data} act={change.mutateAsync} busy={change.isPending} />
       {query.data.work.desktop?.pending && <LocalNotice approvalOnly />}
     </div>
@@ -142,21 +202,34 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
   const update = data?.notice
   const desktop = data?.work?.desktop
   const pending = desktop?.pending
-  if (data?.enabled && data.heartbeat?.status !== 'Stopped' && pending && !pending.approved && pending.expires > Date.now() / 1000) {
+  if (
+    data?.enabled &&
+    data.heartbeat?.status !== 'Stopped' &&
+    pending &&
+    !pending.approved &&
+    pending.expires > Date.now() / 1000
+  ) {
     const review = (value: string) => change.mutate({ action: 'desktop_review', id: pending.id, value })
     return (
       <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2 text-sm">
         <div className="min-w-0 flex-1 break-words">
           <strong>{desktop?.app}</strong>
-          <div dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">{pending.description}</div>
+          <div dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">
+            {pending.description}
+          </div>
           {change.isError && <span>Request expired or unavailable. Refresh to check.</span>}
         </div>
-        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => review('skip')}>Skip</Button>
-        <Button size="sm" disabled={change.isPending} onClick={() => review('allow')}>Allow once</Button>
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => review('skip')}>
+          Skip
+        </Button>
+        <Button size="sm" disabled={change.isPending} onClick={() => review('allow')}>
+          Allow once
+        </Button>
       </div>
     )
   }
-  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed) return null
+  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed)
+    return null
   if (update.result) return <ChatResult id={update.result} dismiss={() => setDismissed(update.id)} />
   if (update.folder) return <ChatAccess dismiss={() => setDismissed(update.id)} />
   return (
@@ -238,7 +311,7 @@ function LifeView() {
   const [folder, setFolder] = useState('')
   const [pickerError, setPickerError] = useState(false)
   const [compose, setCompose] = useState(false)
-  const [model, setModel] = useState('qwen3.5:0.8b')
+  const model = query.data?.work?.route?.model || 'Gateway'
   const data = query.data
   if (query.isError || (data && !data.work))
     return (
@@ -264,7 +337,7 @@ function LifeView() {
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col text-foreground">
       <header className="flex items-center gap-3 pb-4">
         <Activity size={18} />
-        <span className="text-lg font-semibold tracking-tight">Activity</span>
+        <span className="text-lg font-semibold tracking-tight">Life</span>
         {tab !== 'Today' && <span className={hint}>{state}</span>}
         <div className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
@@ -275,6 +348,7 @@ function LifeView() {
           {enabled ? 'Pause Life' : 'Resume Life'}
         </Button>
       </header>
+      <GatewayAccess data={data} change={change} />
       <nav className="flex gap-5 overflow-x-auto border-b border-current/10">
         {tabs.map(t => (
           <button
@@ -338,18 +412,7 @@ function LifeView() {
                     onChange={e => setBrief(e.target.value)}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <select
-                      aria-label="Local Ollama model"
-                      className="rounded-md border border-current/10 bg-transparent px-2 py-1 text-xs"
-                      value={model}
-                      onChange={e => setModel(e.target.value)}
-                    >
-                      {['qwen3.5:0.8b', 'qwen3.5:4b', 'qwen3:0.6b'].map(m => (
-                        <option key={m} value={m}>
-                          {m} · Local
-                        </option>
-                      ))}
-                    </select>
+                    <span className={hint}>{model}</span>
                     <Button
                       size="sm"
                       disabled={busy || !brief.trim()}
@@ -374,7 +437,7 @@ function LifeView() {
                   </div>
                 </div>
                 <p className={'mt-2 ' + hint}>
-                  Ollama on this Mac · Drafts only. No file edits or messages.{' '}
+                  Selected gateway · Drafts only. No file edits or messages.{' '}
                   {data.gateway ? 'Gateway scheduler detected.' : 'Keep PULSE open. No background gateway confirmed.'}
                 </p>
               </>
@@ -675,7 +738,8 @@ function LifeView() {
             <h3 className="text-sm font-medium">Watch for blockers</h3>
             <p className={hint}>
               Check for changed due reminders and failed jobs. Send only those reminder texts and job names to{' '}
-              {watch ? work.model : model} on this Mac to draft next steps. Local model calls have no daily cap. {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
+              {watch ? work.model : model} to draft next steps. Provider usage fees may apply.{' '}
+              {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
             </p>
             <Button
               size="sm"
