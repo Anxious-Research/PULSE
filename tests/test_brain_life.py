@@ -124,14 +124,13 @@ def test_trigger_dedupe_and_expiry(worker, monkeypatch):
     assert w.read()["watch"] == 0
 
 
-def test_budget(worker):
+def test_previous_calls_do_not_block_local_inference(worker):
     import time
     w = worker
     life.change("assign", w.MODELS[0], "test")
     with w.edit() as state:
-        state["calls"] = [time.time()] * w.MAX_CALLS
-    w.work_once()
-    assert "budget" in w.read()["items"][0]["reason"]
+        state["calls"] = [time.time()] * 100
+    assert w._claim(int(time.time()))["text"] == "test"
 
 
 def test_spool_and_recovery(vault, monkeypatch):

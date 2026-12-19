@@ -380,8 +380,9 @@ def handle_computer_use(args: Dict[str, Any], **kwargs) -> Any:
                 cap = backend.capture(mode="ax", app=args["app"])
                 _fence()
                 return json.dumps(dict(app=cap.app, window_title=cap.window_title,
+                                       target=[getattr(backend, "_active_pid", None), getattr(backend, "_active_window_id", None)],
                                        elements=[_element_to_dict(e) for e in cap.elements[:500]]))
-            if action in ("click", "scroll") and kwargs.get("before_desktop_input"):
+            if kwargs.get("before_desktop_input"):
                 kwargs["before_desktop_input"]()
                 _fence()
             result = _dispatch(backend, action, args, fence=_fence, session_id=session_id or None)

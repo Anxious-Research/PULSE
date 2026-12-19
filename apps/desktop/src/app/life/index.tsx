@@ -33,9 +33,10 @@ type Draft = {
 export type Life = {
   notice?: { id: string; text: string; folder?: boolean; result?: string }
   first_visit?: boolean
-  home?: { message: string; result?: string }
+  home?: { message: string; result?: string; apps?: string[] }
   heartbeat?: Heartbeat
   work: {
+    desktop?: { app: string; result?: string; phase: string; pending?: { id: string; description: string; expires: number; approved: boolean } }
     care?: Care
     focus?: Focus
     alerts?: boolean
@@ -83,7 +84,7 @@ function useLife(live = false) {
     refetchInterval: live
       ? q =>
           q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ||
-          q.state.data?.work?.focus?.reply
+          q.state.data?.work?.desktop || q.state.data?.work?.focus?.reply
             ? 8000
             : 30000
       : false,
@@ -119,7 +120,12 @@ export function LifeIntro({ children }: { children: ReactNode }) {
 function LocalIntro({ fallback }: { fallback: ReactNode }) {
   const { query, change } = useLife(true)
   if (!query.data || query.isError) return <>{fallback}</>
-  return <Home data={query.data} act={change.mutateAsync} busy={change.isPending} />
+  return (
+    <div className="w-full">
+      <Home data={query.data} act={change.mutateAsync} busy={change.isPending} />
+      {query.data.work.desktop?.pending && <LocalNotice approvalOnly />}
+    </div>
+  )
 }
 
 export function ReturnNotice() {
@@ -128,13 +134,29 @@ export function ReturnNotice() {
   return <LocalNotice key={JSON.stringify(scope)} />
 }
 
-function LocalNotice() {
+function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
   const navigate = useNavigate()
   const [dismissed, setDismissed] = useState('')
-  const { query } = useLife(true)
+  const { query, change } = useLife(true)
   const data = query.data
   const update = data?.notice
-  if (!data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed) return null
+  const desktop = data?.work?.desktop
+  const pending = desktop?.pending
+  if (data?.enabled && data.heartbeat?.status !== 'Stopped' && pending && !pending.approved && pending.expires > Date.now() / 1000) {
+    const review = (value: string) => change.mutate({ action: 'desktop_review', id: pending.id, value })
+    return (
+      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2 text-sm">
+        <div className="min-w-0 flex-1 break-words">
+          <strong>{desktop?.app}</strong>
+          <div dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">{pending.description}</div>
+          {change.isError && <span>Request expired or unavailable. Refresh to check.</span>}
+        </div>
+        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => review('skip')}>Skip</Button>
+        <Button size="sm" disabled={change.isPending} onClick={() => review('allow')}>Allow once</Button>
+      </div>
+    )
+  }
+  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed) return null
   if (update.result) return <ChatResult id={update.result} dismiss={() => setDismissed(update.id)} />
   if (update.folder) return <ChatAccess dismiss={() => setDismissed(update.id)} />
   return (
@@ -653,8 +675,7 @@ function LifeView() {
             <h3 className="text-sm font-medium">Watch for blockers</h3>
             <p className={hint}>
               Check for changed due reminders and failed jobs. Send only those reminder texts and job names to{' '}
-              {watch ? work.model : model} on this Mac to draft next steps. Up to 12 model calls per rolling day across
-              Life. {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
+              {watch ? work.model : model} on this Mac to draft next steps. Local model calls have no daily cap. {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
             </p>
             <Button
               size="sm"

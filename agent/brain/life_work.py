@@ -19,7 +19,6 @@ from utils import atomic_json_write
 import sqlite3
 
 MODELS = ("qwen3.5:0.8b", "qwen3.5:4b", "qwen3:0.6b")
-MAX_CALLS = 12
 LEASE = 180
 
 
@@ -75,6 +74,7 @@ def change(action, key, value):
                     item.update(status="blocked", reason="Paused during generation")
             if state.get("desktop"):
                 state["desktop"].pop("lease", None)
+                state["desktop"].pop("pending", None)
                 state["desktop"].update(next=0, phase="Paused")
             log(state, "Life paused", now)
             return
@@ -338,9 +338,6 @@ def _claim(now):
             if now >= item["expires"]:
                 item.update(status="blocked", reason="Expired · renew before running")
                 continue
-            if len(state["calls"]) >= MAX_CALLS:
-                item["reason"] = "Waiting for 24-hour budget"
-                return
             try:
                 ready = _power_ok()
             except (OSError, subprocess.SubprocessError):

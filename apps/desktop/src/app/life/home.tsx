@@ -67,12 +67,13 @@ export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean;
 export function Home({ data, act, busy }: { data: Life; act: Action; busy: boolean }) {
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [app, setApp] = useState('')
   const { work, home, heartbeat } = data
   const project = work.project?.path
   const paused = !data.enabled || heartbeat?.status === 'Stopped'
   const hour = new Date().getHours()
   const result = work.objectives?.find(i => i.id === home?.result)
-  const working = work.items.some(i => i.status === 'working')
+  const working = work.items.some(i => i.status === 'working') || ['Thinking', 'Observing', 'Acting'].includes(work.desktop?.phase ?? '')
   return (
     <section
       data-slot="aui_intro"
@@ -111,6 +112,37 @@ export function Home({ data, act, busy }: { data: Life; act: Action; busy: boole
           ? 'Background work is paused. You can still chat with me.'
           : home?.message || 'What can I help with today?'}
       </p>
+      {!paused && home?.apps?.length && (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+          {work.desktop ? (
+            <>
+              <span>{work.desktop.app} · {work.desktop.phase}</span>
+              {work.desktop.result && /\/finding-[a-f0-9]{64}\.txt$/.test(work.desktop.result) && (
+                <Button size="sm" variant="ghost" onClick={() => void window.pulseDesktop?.revealPath?.(work.desktop!.result!)}>
+                  Show finding
+                </Button>
+              )}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void act({ action: 'desktop_stop' })}>
+                Stop computer use
+              </Button>
+            </>
+          ) : (
+            <>
+              <select className="rounded-md border bg-background p-2" aria-label="App for background work"
+                value={app} onChange={event => setApp(event.target.value)}>
+                <option value="">Choose a Mac app</option>
+                {home.apps.map(name => <option key={name} value={name}>{name}</option>)}
+              </select>
+              {app && <>
+                <Button size="sm" disabled={busy} onClick={() => void act({ action: 'desktop_grant', value: app })}>
+                  Allow background work
+                </Button>
+                <span className="basis-full">Read visible controls, navigate and save findings locally until stopped. Other inputs require your review.</span>
+              </>}
+            </>
+          )}
+        </div>
+      )}
       {!paused && !work.care && <ProjectAccess act={act} busy={busy} path={project} />}
       {!paused && result?.output && project && /^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(result.output) && (
         <Button

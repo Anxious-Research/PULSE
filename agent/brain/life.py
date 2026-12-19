@@ -99,6 +99,10 @@ def snapshot():
         i.pop("context", None)
     from .life_workspace import briefing, notice
     home = briefing(work, intentions, jobs, facts)
+    import sys
+    if sys.platform == "darwin":
+        from .life_desktop import APPS
+        home["apps"] = APPS
     first_visit = not (_paths()[0].parent / "work.json").exists()
     return dict(work=work, home=home, notice=notice(work), first_visit=first_visit, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
                 history=log.get("history", []), jobs=jobs, intentions=intentions,
@@ -112,6 +116,15 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     from . import life_objectives, life_autonomy
+    if action == "desktop_grant":
+        from .life_desktop import grant
+        return grant(value)
+    if action == "desktop_stop":
+        from .life_desktop import configure
+        return configure("stop computer use")
+    if action == "desktop_review":
+        from .life_inputs import review
+        return review(node_id, value)
     if action == "conversation":
         from .life_workspace import conversation
         return conversation(value)
