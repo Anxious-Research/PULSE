@@ -177,7 +177,8 @@ def briefing(state, intentions, jobs, facts):
 
 
 def notice(state):
-    alert = state.get("calendar_notice")
+    alert = max((state.get(k, {}) for k in ("desktop_notice", "calendar_notice")),
+                key=lambda item: item.get("at", 0))
     if alert and time.time() - alert["at"] < 300:
         return dict(id=alert["id"], text=alert["text"])
     now = time.time()
@@ -210,6 +211,10 @@ def conversation(text):
     if not text or len(text) > 500:
         return {"ok": True}
     lower = text.casefold()
+    from .life_desktop import configure as configure_desktop
+    desktop = configure_desktop(text)
+    if desktop:
+        return desktop
     from .life_mac import configure
     from .life_agenda import configure as configure_plan
     if not work._allowed() and not re.match(r"^(?:please )?(stop|disable) ", lower):

@@ -333,6 +333,8 @@ def tick_status(state, pulse, now):
             status = "Verifying"
         elif any(i["status"] == "queued" for i in tasks):
             status = "Queued"
+        elif state.get("desktop"):
+            status = state["desktop"]["phase"]
         elif state.get("focus"):
             status = "Following your focus"
     return dict(tick=tick, fresh=fresh, status=status)

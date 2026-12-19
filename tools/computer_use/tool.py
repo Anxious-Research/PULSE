@@ -375,6 +375,15 @@ def handle_computer_use(args: Dict[str, Any], **kwargs) -> Any:
                         "A human took over this desktop while the action ran; its result was discarded. "
                         "Tell the user what you need and re-capture once they hand back.")
             _fence()  # input actions never receive fence=; refuse before the device op starts
+            # Life uses local accessibility labels only. Do not spill images or route to vision.
+            if action == "capture" and kwargs.get("local_elements_only") is True:
+                cap = backend.capture(mode="ax", app=args["app"])
+                _fence()
+                return json.dumps(dict(app=cap.app, window_title=cap.window_title,
+                                       elements=[_element_to_dict(e) for e in cap.elements[:500]]))
+            if action in ("click", "scroll") and kwargs.get("before_desktop_input"):
+                kwargs["before_desktop_input"]()
+                _fence()
             result = _dispatch(backend, action, args, fence=_fence, session_id=session_id or None)
             _fence()
             return result

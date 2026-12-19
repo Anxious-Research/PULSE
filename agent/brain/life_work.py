@@ -73,6 +73,9 @@ def change(action, key, value):
             for item in state["items"]:
                 if item["status"] == "working":
                     item.update(status="blocked", reason="Paused during generation")
+            if state.get("desktop"):
+                state["desktop"].pop("lease", None)
+                state["desktop"].update(next=0, phase="Paused")
             log(state, "Life paused", now)
             return
         if action == "enable":
@@ -80,6 +83,8 @@ def change(action, key, value):
             log(state, "Local reviews enabled", now)
             return
         if action in ("clear", "unwatch"):
+            state.pop("desktop", None)
+            state.pop("desktop_notice", None)
             state.pop("agenda", None)
             state.pop("calendar", None)
             state.pop("calendar_notice", None)
@@ -370,7 +375,9 @@ def work_once():
     from .life_autonomy import scan, reflect, checked_priority
     from .life_mac import prepare
     from .life_agenda import run as daily_plan
-    daily_plan(now)
+    from .life_desktop import run as desktop_step
+    desktop_step(now)
+    daily_plan(int(time.time()))
     prepare(int(time.time()))
     now = int(time.time())
     scan(now)
