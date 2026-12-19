@@ -326,7 +326,7 @@ def tick_status(state, pulse, now):
     tasks = state.get("objectives", [])
     status = "Waiting for scheduler" if not tick else "Check gateway" if not fresh else "Ready"
     if fresh:
-        status = "Watching" if state.get("care") or state.get("continuous") else "Ready"
+        status = "Watching" if any(state.get(k) for k in ("care", "continuous", "agenda", "calendar")) else "Ready"
         if any(i["status"] == "working" and now < i["started"] + work.LEASE for i in state["items"]):
             status = "Thinking"
         elif any(i["status"] in ("staged", "learning") for i in tasks):

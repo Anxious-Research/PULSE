@@ -80,6 +80,7 @@ def change(action, key, value):
             log(state, "Local reviews enabled", now)
             return
         if action in ("clear", "unwatch"):
+            state.pop("agenda", None)
             state.pop("calendar", None)
             state.pop("calendar_notice", None)
         if action == "clear":
@@ -368,7 +369,10 @@ def work_once():
     from .life_objectives import advance
     from .life_autonomy import scan, reflect, checked_priority
     from .life_mac import prepare
-    prepare(now)
+    from .life_agenda import run as daily_plan
+    daily_plan(now)
+    prepare(int(time.time()))
+    now = int(time.time())
     scan(now)
     advance()
     reflect(now)

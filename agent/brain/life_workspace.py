@@ -207,11 +207,14 @@ def notice(state):
 def conversation(text):
     """React only to owner-authored Desktop messages after successful submission."""
     text = text.strip()
-    if not text or len(text) > 500 or not work._allowed():
+    if not text or len(text) > 500:
         return {"ok": True}
     lower = text.casefold()
     from .life_mac import configure
-    result = configure(lower)
+    from .life_agenda import configure as configure_plan
+    if not work._allowed() and not re.match(r"^(?:please )?(stop|disable) ", lower):
+        return {"ok": True}
+    result = configure(lower) or configure_plan(lower)
     if result:
         return result
     if re.match(r"^(?:please )?(?:pause|stop) (?:all )?background work[.!]?$", lower) or re.fullmatch(

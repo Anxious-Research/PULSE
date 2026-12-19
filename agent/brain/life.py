@@ -181,7 +181,7 @@ def schedule_pass():
     state = read()
     project = state.get("project")
     from .life_objectives import due
-    if (due(state, now) or any(state.get(k) and state[k]["next"] <= now for k in ("care", "focus", "calendar"))):
+    if (due(state, now) or any(state.get(k) and state[k]["next"] <= now for k in ("care", "focus", "calendar", "agenda"))):
         start_work()
         return
     if (project and project.get("metadata", True) and not 0 <= time.time() - project["checked"] < 300) or state.get("continuous"):
