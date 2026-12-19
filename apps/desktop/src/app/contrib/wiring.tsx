@@ -13,6 +13,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
+import { $mainVoicePhase } from '@/app/life/voice-state'
+import { requestVoiceToggle } from '@/app/chat/composer/focus'
 import { useLifeAlerts } from '@/app/life/alerts'
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { BootFailureOverlay } from '@/components/boot-failure-overlay'
@@ -923,6 +925,25 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     },
     [handleDesktopGatewayEvent, startFreshSessionDraft]
   )
+
+  useEffect(() => {
+    if (isAuxiliaryWindow()) return
+    return window.pulseDesktop?.voiceShortcut?.onSummon(() => {
+      if ($mainVoicePhase.get() !== 'off') {
+        requestVoiceToggle('main')
+        return
+      }
+      if (gatewayState !== 'open') {
+        window.pulseDesktop?.voiceShortcut?.reveal()
+        return
+      }
+      // A fresh draft avoids dictating into a shared thread or a half-written message.
+      startFreshSessionDraft()
+      activateWakeIndicator()
+      playWakeSound()
+      requestVoiceConversationStart()
+    })
+  }, [gatewayState, startFreshSessionDraft])
 
   useGatewayBoot({
     beforeConnectionSwitch: () => {

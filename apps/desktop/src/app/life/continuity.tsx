@@ -1,3 +1,4 @@
+import { pulseRuntime } from './runtime'
 import { useState } from 'react'
 import { ArrowUpRight, Check, ChevronRight, FolderOpen, MessageCircle, Send, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -130,7 +131,7 @@ export function Today({
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{greeting}.</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {!enabled
-              ? 'Resume Life to keep working between conversations.'
+              ? 'Resume background work to keep working between conversations.'
               : !live
                 ? 'Waiting for the next local scheduler check.'
                 : blocked.length
@@ -257,7 +258,7 @@ export function Today({
               <p className="select-text whitespace-pre-wrap break-words text-sm leading-6">
                 {latest?.output ||
                   latest?.reason ||
-                  (latest?.status === 'working' ? 'Preparing a local reply…' : 'Waiting for a local review.')}
+                  (latest?.status === 'working' ? 'Preparing a reply…' : 'Waiting for review.')}
               </p>
               {latest?.status === 'blocked' && (
                 <Button
@@ -355,7 +356,7 @@ export function Today({
                 size="sm"
                 onClick={async () => {
                   try {
-                    setRevealError(!(await window.pulseDesktop?.revealPath?.(folder + '/' + i.output)))
+                    setRevealError(!(await pulseRuntime().reveal(i.id)))
                   } catch {
                     setRevealError(true)
                   }

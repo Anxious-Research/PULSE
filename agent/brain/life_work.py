@@ -29,7 +29,10 @@ def read():
     path = directory() / "work.json"
     if not path.exists():
         return {"items": [], "log": [], "watch": 0, "model": MODELS[0], "calls": []}
-    return json.loads(path.read_text(encoding="utf-8"))
+    state = json.loads(path.read_text(encoding="utf-8"))
+    # Old files contained a device model per job. The selected profile route owns inference.
+    state["model"] = (state.get("route") or {}).get("model", MODELS[0])
+    return state
 
 
 @contextmanager
@@ -75,11 +78,11 @@ def change(action, key, value):
                 state["desktop"].pop("lease", None)
                 state["desktop"].pop("pending", None)
                 state["desktop"].update(next=0, phase="Paused")
-            log(state, "Life paused", now)
+            log(state, "Background work paused", now)
             return
         if action == "enable":
             (directory() / "enabled").touch(mode=0o600)
-            log(state, "Local reviews enabled", now)
+            log(state, "Background work enabled", now)
             return
         if action in ("clear", "unwatch"):
             state.pop("desktop", None)

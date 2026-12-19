@@ -1,5 +1,5 @@
-import { $apiRequestScope, ambientOwnerConnectionId, capabilityScoped, pulseApi } from '@/api/client'
-import { queryClient } from '@/lib/query-client'
+import { $apiRequestScope, ambientOwnerConnectionId } from '@/api/client'
+import { pulseRuntime } from './runtime'
 
 // Take the owner scope at submission. A late acceptance must never use a different profile.
 export function captureWorkRequest(text: string) {
@@ -19,16 +19,6 @@ export function captureWorkRequest(text: string) {
       ambientOwnerConnectionId() !== 'local'
     )
       return
-    await pulseApi({
-      ...capabilityScoped(scope),
-      path: '/api/brain/life?profile=' + encodeURIComponent(scope.profile || 'default'),
-      method: 'POST',
-      body: { action: 'conversation', value: text }
-    })
-    await Promise.all(
-      ['life-presence', 'pulse-life'].map(name =>
-        queryClient.invalidateQueries({ queryKey: [name, scope.connectionId, scope.profile] })
-      )
-    )
+    await pulseRuntime(scope).command({ action: 'conversation', value: text })
   }
 }

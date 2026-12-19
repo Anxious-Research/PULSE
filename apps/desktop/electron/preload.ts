@@ -76,6 +76,15 @@ contextBridge.exposeInMainWorld('pulseDesktop', {
     toggleMaximize: () => ipcRenderer.send('pulse:window-control', 'toggle-maximize'),
     close: () => ipcRenderer.send('pulse:window-control', 'close')
   },
+  voiceShortcut: {
+    available: () => ipcRenderer.invoke('pulse:voice:available'),
+    reveal: () => ipcRenderer.send('pulse:voice:reveal'),
+    onSummon: callback => {
+      const listener = () => callback()
+      ipcRenderer.on('pulse:voice:summon', listener)
+      return () => ipcRenderer.removeListener('pulse:voice:summon', listener)
+    }
+  },
   wakeIndicator: {
     getState: () => ipcRenderer.invoke('pulse:wake-indicator:get'),
     setState: state => ipcRenderer.send('pulse:wake-indicator:set', state),

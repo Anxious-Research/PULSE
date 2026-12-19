@@ -1,18 +1,19 @@
 import { useStore } from '@nanostores/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Activity, ArrowUpRight, Check, CirclePause, Feather, Play, RefreshCw } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { $currentModel, $currentProvider } from '@/store/session'
 import { pickProjectFolder } from '@/store/projects'
-import { ambientOwnerConnectionId, $apiRequestScope, capabilityScoped, pulseApi } from '@/api/client'
+import { ambientOwnerConnectionId, $apiRequestScope } from '@/api/client'
 import { CRON_ROUTE, STARMAP_ROUTE, LIFE_ROUTE } from '@/app/routes'
 import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Panel } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
 
-import { type Heartbeat, type Focus, type Care, Today, FolderCare } from './continuity'
+import { type Focus, type Care, Today, FolderCare } from './continuity'
+import { pulseRuntime, type Presence } from './runtime'
 import { Home, ProjectAccess } from './home'
 import { type Objective, Objectives } from './objectives'
 
@@ -31,11 +32,10 @@ type Draft = {
   reason?: string
   rating?: string
 }
-export type Life = {
+export type Life = Presence & {
   notice?: { id: string; text: string; folder?: boolean; result?: string }
   first_visit?: boolean
   home?: { message: string; result?: string; apps?: string[] }
-  heartbeat?: Heartbeat
   work: {
     desktop?: {
       app: string
@@ -59,7 +59,6 @@ export type Life = {
   }
   encoding: { pending: number; uncertain: number; durable: boolean }
   brain: string
-  enabled: boolean
   gateway: boolean
   checked: number | null
   history: { at: number; summary: Summary }[]
@@ -73,24 +72,15 @@ export type Life = {
 
 function useLife(live = false) {
   const scope = useStore($apiRequestScope)
-  const request = {
-    ...capabilityScoped(scope),
-    path: '/api/brain/life?profile=' + encodeURIComponent(scope.profile || 'default')
-  }
+  const runtime = pulseRuntime(scope)
   const query = useQuery({
-    queryKey: ['pulse-life', scope.connectionId, scope.profile],
-    queryFn: async () => {
-      const result = await pulseApi<Life>(request)
-      if (result.first_visit && !result.enabled && ambientOwnerConnectionId() === 'local') {
-        await pulseApi({ ...request, method: 'POST', body: { action: 'arrive' } })
-        return pulseApi<Life>(request)
-      }
-      return result
-    },
+    queryKey: runtime.detailKey,
+    queryFn: () => runtime.snapshot<Life>(),
     staleTime: 15000,
     refetchInterval: live
       ? q =>
-          q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ||
+          q.state.data?.working ||
+          q.state.data?.queued ||
           q.state.data?.work?.desktop ||
           q.state.data?.work?.focus?.reply
             ? 8000
@@ -98,17 +88,7 @@ function useLife(live = false) {
       : false,
     retry: 2
   })
-  const cache = useQueryClient()
-  const change = useMutation({
-    mutationFn: (body: Record<string, string>) =>
-      pulseApi<{ token?: string; criteria?: string }>({ ...request, method: 'POST', body }),
-    onSuccess: async () => {
-      await Promise.all([
-        query.refetch(),
-        cache.invalidateQueries({ queryKey: ['life-presence', scope.connectionId, scope.profile] })
-      ])
-    }
-  })
+  const change = useMutation({ mutationFn: runtime.command })
   return { query, change }
 }
 
@@ -144,7 +124,7 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
     <div className="mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs text-muted-foreground">
       {route && (
         <span>
-          Life · {route.provider} / {route.model}
+          PULSE · {route.provider} / {route.model}
         </span>
       )}
       {route && (
@@ -181,8 +161,12 @@ function LocalIntro({ fallback }: { fallback: ReactNode }) {
   if (!query.data || query.isError) return <>{fallback}</>
   return (
     <div className="w-full">
-      <GatewayAccess data={query.data} change={change} />
-      <Home data={query.data} act={change.mutateAsync} busy={change.isPending} />
+      <Home
+        gateway={<GatewayAccess data={query.data} change={change} />}
+        data={query.data}
+        act={change.mutateAsync}
+        busy={change.isPending}
+      />
       {query.data.work.desktop?.pending && <LocalNotice approvalOnly />}
     </div>
   )
@@ -263,7 +247,7 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
         size="sm"
         variant="ghost"
         onClick={async () => {
-          if (!(await window.pulseDesktop?.revealPath?.(path + '/' + item.output))) navigate(LIFE_ROUTE)
+          if (!(await pulseRuntime().reveal(item.id))) navigate(LIFE_ROUTE)
         }}
       >
         Show verified result
@@ -294,7 +278,7 @@ function ChatAccess({ dismiss }: { dismiss: () => void }) {
 export function LifePanel({ onClose }: { onClose: () => void }) {
   const scope = useStore($apiRequestScope)
   return (
-    <Panel closeLabel="Close Life" onClose={onClose}>
+    <Panel closeLabel="Close activity" onClose={onClose}>
       <LifeView key={JSON.stringify(scope)} />
     </Panel>
   )
@@ -316,7 +300,7 @@ function LifeView() {
   if (query.isError || (data && !data.work))
     return (
       <div className="p-6">
-        Life needs a matching PULSE backend. Check the connection and update both parts.{' '}
+        Your PULSE app and gateway need matching versions. Check the connection and update both parts.{' '}
         <Button onClick={() => void query.refetch()}>Retry</Button>
       </div>
     )
@@ -337,7 +321,7 @@ function LifeView() {
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col text-foreground">
       <header className="flex items-center gap-3 pb-4">
         <Activity size={18} />
-        <span className="text-lg font-semibold tracking-tight">Life</span>
+        <span className="text-lg font-semibold tracking-tight">PULSE activity</span>
         {tab !== 'Today' && <span className={hint}>{state}</span>}
         <div className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
@@ -345,10 +329,11 @@ function LifeView() {
         </Button>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => send(enabled ? 'pause' : 'enable')}>
           {enabled ? <CirclePause size={14} /> : <Play size={14} />}
-          {enabled ? 'Pause Life' : 'Resume Life'}
+          {enabled ? 'Pause work' : 'Resume work'}
         </Button>
       </header>
-      <GatewayAccess data={data} change={change} />
+      {tab === 'Controls' && <GatewayAccess data={data} change={change} />}
+      {work.desktop?.pending && local && <LocalNotice approvalOnly />}
       <nav className="flex gap-5 overflow-x-auto border-b border-current/10">
         {tabs.map(t => (
           <button
@@ -432,7 +417,7 @@ function LifeView() {
                         )
                       }}
                     >
-                      {enabled ? 'Queue draft' : 'Resume Life first'}
+                      {enabled ? 'Queue draft' : 'Resume work first'}
                     </Button>
                   </div>
                 </div>
@@ -732,8 +717,8 @@ function LifeView() {
             <MinimizeToTraySetting />
             <p className={hint}>
               {data.gateway ? 'Gateway scheduler detected' : 'Background gateway unconfirmed'} · Last review{' '}
-              {date(data.checked)}. Reviews run every 15 minutes while the scheduler is active. Pausing Life leaves
-              unrelated scheduled jobs running.
+              {date(data.checked)}. Reviews run every 15 minutes while the scheduler is active. Pausing background work
+              leaves unrelated scheduled jobs running.
             </p>
             <h3 className="text-sm font-medium">Watch for blockers</h3>
             <p className={hint}>
@@ -776,7 +761,7 @@ function LifeView() {
             </Button>
             <h3 className="text-sm font-medium">Local data</h3>
             <p className={hint}>
-              Clear drafts, focus, check-ins and Life events. Project permissions remain active. Ratings in Brain,
+              Clear drafts, focus, check-ins and activity history. Project permissions remain active. Ratings in Brain,
               review counts and your other scheduled jobs are preserved.
             </p>
             <Button

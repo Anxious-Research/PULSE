@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { spokenCommand } from '@/app/life/spoken'
 import { useI18n } from '@/i18n'
 import { IncrementalSpeechSentenceBuffer } from '@/lib/speech-text'
 import { syncSttLease, VOICE_INPUT_LEASE } from '@/lib/stt-lease'
@@ -304,6 +305,23 @@ export function useVoiceConversation({
             setStatus('idle')
             onStopWordRef.current?.()
 
+            return
+          }
+
+          const answer = await spokenCommand(transcript, conversation.owner)
+          if (!live()) return
+          if (answer !== null) {
+            dropSpeechSession()
+            setStatus('speaking')
+            try {
+              if (answer)
+                await playSpeechText(answer, { ...conversation.owner, source: 'voice-conversation', syncOnly: true })
+            } finally {
+              if (live()) {
+                pendingStartRef.current = true
+                setStatus('idle')
+              }
+            }
             return
           }
 

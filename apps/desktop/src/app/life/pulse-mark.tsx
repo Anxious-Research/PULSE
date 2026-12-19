@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useId, type PointerEvent } from 'react'
 import { $composerDraft } from '@/store/composer'
-import './orb.css'
+import './pulse-mark.css'
 
 // Precompute the contours once. The compositor rotates three layers, never one timer per line.
 const contours = Array.from({ length: 3 }, (_, band) =>
@@ -19,10 +19,18 @@ const contours = Array.from({ length: 3 }, (_, band) =>
   })
 )
 
-export function Orb({ busy = false, paused = false }: { busy?: boolean; paused?: boolean }) {
+export function PulseMark({
+  busy = false,
+  paused = false,
+  listening = false
+}: {
+  busy?: boolean
+  paused?: boolean
+  listening?: boolean
+}) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const composing = !!useStore($composerDraft).trim()
-  const state = paused ? 'paused' : busy ? 'working' : composing ? 'listening' : 'ready'
+  const state = paused ? 'paused' : listening ? 'listening' : busy ? 'working' : composing ? 'listening' : 'ready'
   function lean(e: PointerEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
     e.currentTarget.style.setProperty('--lean-x', ((e.clientX - rect.left) / rect.width - 0.5) * 10 + 'px')

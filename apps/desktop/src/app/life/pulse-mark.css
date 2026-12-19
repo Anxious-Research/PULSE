@@ -84,3 +84,68 @@
     transform: rotate(-60deg);
   }
 }
+
+.pulse-talk {
+  isolation: isolate;
+  position: relative;
+  cursor: pointer;
+  color: var(--ui-accent);
+}
+.pulse-talk::before {
+  position: absolute;
+  content: '';
+  inset: -24%;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ui-accent) 16%, transparent), transparent 68%);
+}
+.pulse-talk .pulse-orb {
+  width: clamp(96px, 19vh, 176px);
+}
+.pulse-talk .layer-1 {
+  color: color-mix(in srgb, var(--ui-accent) 50%, #7798ff);
+}
+.pulse-talk .layer-2 {
+  color: color-mix(in srgb, var(--ui-accent) 60%, #34bcb4);
+}
+.pulse-talk .pulse-orb-core {
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.pulse-speak-action,
+.pulse-setup-action {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  border-radius: 100px;
+  padding: 0.58rem 0.98rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  transition:
+    background 160ms,
+    box-shadow 160ms;
+}
+.pulse-speak-action {
+  background: var(--foreground);
+  color: var(--background);
+}
+.pulse-speak-action kbd {
+  font: inherit;
+  opacity: 0.65;
+  font-size: 0.75rem;
+}
+.pulse-setup-action:hover,
+.pulse-setup-action[aria-expanded='true'] {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.pulse-access {
+  width: min(100%, 26rem);
+  max-height: min(45vh, 26rem);
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  background: var(--background);
+  border-radius: 1.25rem;
+  padding: 1rem;
+  text-align: left;
+  font-size: 0.85rem;
+  box-shadow: 0 12px 40px #00000008;
+}

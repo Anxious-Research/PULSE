@@ -15117,6 +15117,27 @@ function toggleQuickEntryWindow() {
   showQuickEntryWindow()
 }
 
+// A physical shortcut starts the normal composer in the primary window, even in the tray.
+const voiceChord = 'Control+Alt+P'
+let voiceBound = false
+
+function bindVoiceShortcut() {
+  if (!IS_MAC || voiceBound) return
+  try {
+    voiceBound = globalShortcut.register(voiceChord, () => {
+      if (!mainWindow || mainWindow.isDestroyed() || isQuittingForHandoff || backendShutdown.hasStarted()) return
+      mainWindow.webContents.send('pulse:voice:summon')
+    })
+  } catch (err) {
+    rememberLog(`[voice] Global shortcut unavailable: ${err.message}`)
+  }
+}
+
+ipcMain.handle('pulse:voice:available', event => Boolean(voiceBound && mainWindow && event.sender === mainWindow.webContents))
+ipcMain.on('pulse:voice:reveal', event => {
+  if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) focusWindow(mainWindow)
+})
+
 const quickEntryShortcut = createQuickEntryShortcut(globalShortcut, toggleQuickEntryWindow)
 
 function applyQuickEntrySettings(settings) {
@@ -15141,6 +15162,10 @@ function applyQuickEntrySettings(settings) {
 }
 
 function closeQuickEntryWindow() {
+  if (voiceBound) {
+    globalShortcut.unregister(voiceChord)
+    voiceBound = false
+  }
   quickEntryShortcut.dispose()
 
   if (quickEntryWindow && !quickEntryWindow.isDestroyed()) {
@@ -19451,6 +19476,7 @@ app.whenReady().then(async () => {
   // it without the renderer visiting Settings. A failed registration is logged
   // here and surfaced in Settings via the IPC state (never silent).
   applyQuickEntrySettings(readQuickEntrySettings())
+  bindVoiceShortcut()
   installCommandScreenshot({ rendererUrl: rendererBaseUrl() })
   installHudModifierTap({
     rendererUrl: rendererBaseUrl(),

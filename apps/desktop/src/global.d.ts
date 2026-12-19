@@ -121,6 +121,11 @@ declare global {
         toggleMaximize: () => void
         close: () => void
       }
+      voiceShortcut?: {
+        available: () => Promise<boolean>
+        reveal: () => void
+        onSummon: (callback: () => void) => () => void
+      }
       wakeIndicator?: {
         getState: () => Promise<WakeIndicatorState>
         setState: (state: WakeIndicatorState) => void

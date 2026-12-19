@@ -83,7 +83,7 @@ def configure(text):
             app = next(a for a in APPS if a.lower() == match[1].lower())
             state["desktop"] = dict(id=uuid.uuid4().hex, app=app, goal=match[2], next=0,
                                     model=state["model"], history=[], phase="Queued")
-            announce(state, f"{app} · Local review started. I can navigate and save findings. Other inputs need approval. Say “stop computer use” to end.")
+            announce(state, f"{app} · Background review started. I can navigate and save findings. Other inputs need approval. Say “stop computer use” to end.")
     return {"ok": True, "wake": bool(match)}
 
 
@@ -128,7 +128,7 @@ def decide(job, labels, buttons):
         live["phase"] = "Thinking"
     from .life_gateway import complete
     if not state.get("route"):
-        raise Blocked("Choose a gateway model in Life")
+        raise Blocked("Choose a model under Access → Work")
     fields = {"action": {"type": "string", "enum": ["up", "down", "save", "wait", "ask", *buttons, *life_inputs.EDIT]},
               "value": {"type": "string"}, "destination": {"type": "integer"},
               "finding": {"type": "string"}, "evidence": {"type": "integer"}}

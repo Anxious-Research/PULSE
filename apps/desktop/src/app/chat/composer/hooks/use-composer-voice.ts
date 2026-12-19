@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { computed } from 'nanostores'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import { $mainVoicePhase } from '@/app/life/voice-state'
 import { useI18n } from '@/i18n'
 import { chatMessageText, collectUnspokenTurnSpeech } from '@/lib/chat-messages'
 import { triggerHaptic } from '@/lib/haptics'
@@ -304,6 +305,14 @@ export function useComposerVoice({
     },
     []
   )
+
+  useEffect(() => {
+    if (target !== 'main') return
+    $mainVoicePhase.set(voiceConversationActive ? conversation.status : 'off')
+    return () => {
+      $mainVoicePhase.set('off')
+    }
+  }, [conversation.status, target, voiceConversationActive])
 
   // The `composer.voice` hotkey toggles the conversation. Starting
   // with STT unconfigured lets the conversation surface its own "configure

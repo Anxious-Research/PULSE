@@ -265,17 +265,18 @@ def conversation(text):
 
 
 def awareness(agent):
-    """Fresh per-turn evidence for the owner. Never send project text to external providers."""
+    """Fresh per-turn evidence for the owner. Only include approved context on the same selected route."""
     if getattr(agent, "platform", "") != "desktop" or not work._allowed():
         return ""
     state = work.read()
     focus, care = state.get("focus", {}), state.get("care", {})
     tasks = state.get("objectives", [])
-    if not (focus or care or tasks or state.get("request")):
+    if not (focus or care or tasks or state.get("request") or state.get("desktop")):
         return ""
-    from .life import _review_log
-    tick = _review_log().get("tick", 0)
-    info = dict(recent_scheduler_tick=0 <= time.time()-tick < 180, ongoing_goal=bool(focus),
+    from .life import _review_log, _runtime
+    current = _runtime(state, _review_log())
+    info = dict(recent_scheduler_tick=current["heartbeat"]["fresh"], status=current["heartbeat"]["status"],
+                working=current["working"], desktop_granted=bool(state.get("desktop")), ongoing_goal=bool(focus),
                 folder_approved=bool(care), allowed=care.get("kinds", []),
                 needs_folder=bool(state.get("request") and not care),
                 pending=sum(i["status"] in objectives.ACTIVE for i in tasks),
@@ -285,9 +286,9 @@ def awareness(agent):
     info["verified_count"] = len(verified)
     info["recent_checks"] = [dict(kind=i["recipe"], used_prior_method=bool(i.get("lesson")))
                              for i in verified[:3]]
-    if getattr(agent, "provider", "") == "ollama" and str(getattr(agent, "base_url", "")).rstrip("/") in (
-            "http://127.0.0.1:11434", "http://127.0.0.1:11434/v1",
-            "http://localhost:11434", "http://localhost:11434/v1"):
+    route = state.get("route") or {}
+    if (route.get("provider") and route["provider"] != "auto" and
+            getattr(agent, "provider", "") == route["provider"] and getattr(agent, "model", "") == route.get("model")):
         info.update(goal=focus.get("text", "")[:300], latest_direction=focus.get("direction", "")[:200])
         for item, check in zip(verified, info["recent_checks"]):
             check["checks"] = item["evidence"][:160]
@@ -325,3 +326,37 @@ def review_signals(now, intentions, jobs):
         state["items"].insert(0, dict(task, initiative=True, model=state["model"]))
         state.update(signal=fingerprint, signal_after=now+3600)
         work.log(state, "Preparing next steps for a changed reminder or job failure", now)
+
+
+def latest_result(result_id=""):
+    """Resolve only saved Life outputs from this profile. Never reveal a path supplied by speech."""
+    state = work.read()
+    project = state.get("project")
+    if not work._allowed():
+        return {"ok": False}
+    rows = [i for i in state.get("objectives", []) if i.get("verified") and
+            i["status"] in ("verified", "watching") and i.get("output_hash")]
+    if project:
+        for row in sorted(rows, key=lambda i: i["verified"], reverse=True):
+            if result_id and result_id != row["id"]:
+                continue
+            filename = row.get("output", "")
+            if not re.fullmatch(r"PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)", filename):
+                continue
+            try:
+                with objectives._root(project) as root:
+                    data = objectives._read(root, filename, objectives.LIMIT * 2)
+                    if objectives.digest(data) == row["output_hash"]:
+                        return dict(ok=True, path=os.path.join(project["path"], filename))
+            except (OSError, ValueError):
+                continue
+    if result_id and result_id != "desktop":
+        return {"ok": False}
+    result = state.get("desktop", {}).get("result", "")
+    name = os.path.basename(result)
+    if re.fullmatch(r"finding-[a-f0-9]{64}\.txt", name) and str(work.directory() / name) == result:
+        path = work.directory() / name
+        if not path.is_symlink() and path.is_file() and path.stat().st_size <= 8192:
+            if name == f"finding-{objectives.digest(path.read_bytes())}.txt":
+                return dict(ok=True, path=result)
+    return {"ok": False}

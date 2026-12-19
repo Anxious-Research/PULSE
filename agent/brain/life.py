@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 
 from pulse_constants import get_pulse_home
@@ -89,22 +90,18 @@ def snapshot():
     procedures = [dict(goal=p.goal, successes=p.success_count, failures=p.failure_count,
                        status=p.status) for p in list_procedures(vault)] if vault else []
     log = _review_log()
-    from .life_autonomy import tick_status
-    from agent.estop import is_engaged
     work = read()
-    heartbeat = tick_status(work, log, time.time())
-    if is_engaged():
-        heartbeat.update(status="Stopped", fresh=False)
+    runtime = _runtime(work, log)
     for i in work["items"]:
         i.pop("context", None)
-    from .life_workspace import briefing, notice
+    from .life_workspace import briefing
     home = briefing(work, intentions, jobs, facts)
     import sys
     if sys.platform == "darwin":
         from .life_desktop import APPS
         home["apps"] = APPS
     first_visit = not (_paths()[0].parent / "work.json").exists()
-    return dict(work=work, home=home, notice=notice(work), first_visit=first_visit, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
+    return dict(**runtime, work=work, home=home, first_visit=first_visit, encoding=health(), brain=state, checked=log.get("checked"),
                 history=log.get("history", []), jobs=jobs, intentions=intentions,
                 gateway=bool(owns_cron_tick_for() or live_gateway_ticking()),
                 facts=facts, projects=[p["title"] for p in model.projects] if model else [],
@@ -116,6 +113,9 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     from . import life_objectives, life_autonomy
+    if action == "latest_result":
+        from .life_workspace import latest_result
+        return latest_result(node_id)
     if action == "life_route":
         from .life_gateway import select
         return select(node_id, value)
@@ -210,35 +210,70 @@ def schedule_pass():
     start_work()
 
 
+_worker_lock = threading.Lock()
+_workers: dict[str, bool] = {}
+
+
 def start_work():
-    """An explicit brief can start immediately, even before the next profile tick."""
+    """Coalesce chat, voice and scheduler wakes per profile without dropping a trailing wake."""
     import contextvars
     import logging
-    import threading
     from .life_work import work_once
 
-    logger = logging.getLogger(__name__)
+    profile = str(get_pulse_home())
+    with _worker_lock:
+        if profile in _workers:
+            _workers[profile] = True
+            return
+        _workers[profile] = False
 
     def run():
-        try:
-            work_once()
-        except Exception:
-            logger.warning("Local drafting unavailable", exc_info=True)
+        while True:
+            try:
+                work_once()
+            except Exception:
+                logging.getLogger(__name__).warning("PULSE work pass interrupted", exc_info=True)
+            with _worker_lock:
+                if not _workers[profile]:
+                    del _workers[profile]
+                    return
+                _workers[profile] = False
 
-    threading.Thread(target=contextvars.copy_context().run, args=(run,), name="pulse-life", daemon=True).start()
+    try:
+        threading.Thread(target=contextvars.copy_context().run, args=(run,), name="pulse-worker", daemon=True).start()
+    except Exception:
+        with _worker_lock:
+            _workers.pop(profile, None)
+        raise
 
 
 def presence():
     """Cheap home/menu read. No vault scans or conversation data."""
     from .life_work import read
-    from agent.estop import is_engaged
 
-    enabled = _paths()[0].exists()
-    if not enabled:
+    if not _paths()[0].exists():
         return {"enabled": False}
-    state = read()
+    return _runtime(read(), _review_log())
+
+
+def _runtime(state, log):
+    """One profile projection for voice, desktop, sidebar, alerts and chat."""
+    from agent.estop import is_engaged
     from .life_autonomy import tick_status
-    log = _review_log()
+
+    now = time.time()
+    enabled = _paths()[0].exists()
+    stopped = is_engaged()
+    paused = stopped or not enabled
+    heartbeat = tick_status(state, log, now)
+    if paused:
+        heartbeat.update(status="Stopped" if stopped else "Paused", fresh=False)
+    desktop = state.get("desktop") or {}
+    pending = desktop.get("pending") or {}
+    approval = not paused and pending.get("expires", 0) > now and not pending.get("approved")
+    if approval:
+        heartbeat["status"] = "Needs approval"
+    active = not paused and heartbeat["status"] in ("Thinking", "Verifying", "Observing", "Acting", "Continuing")
     history = log.get("history", [])
     states = [item["status"] for item in state["items"]]
     objectives = state.get("objectives", [])
@@ -246,14 +281,16 @@ def presence():
               for i in state["items"] if (i["kind"] == "focus" or i.get("initiative")) and i["status"] == "review"]
     alerts.extend(dict(id=i["id"], at=i["verified"], kind="verified")
                   for i in objectives if i.get("verified") and i["status"] in ("verified", "watching"))
+    if approval:
+        alerts.append(dict(id=pending["id"], at=pending["expires"] - 600, kind="approval"))
     alert = max(alerts, key=lambda a: a["at"], default=None)
     from .life_workspace import notice
-    return dict(enabled=True, notice=notice(state), checkIn=any(a["kind"] == "message" for a in alerts),
-                alert=alert if state.get("alerts") else None, heartbeat=tick_status(state, log, time.time()), objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
-                verified=sum(bool(i.get("verified")) for i in objectives), paused=is_engaged(), ready=states.count("review"),
-                working="working" in states, queued=states.count("queued"),
-                blocked=states.count("blocked"), watching=bool((state.get("project") and state["project"].get("metadata", True))
+    return dict(enabled=enabled, notice=None if paused else notice(state), checkIn=any(a["kind"] == "message" for a in alerts),
+                alert=alert if not paused and state.get("alerts") else None, heartbeat=heartbeat, objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
+                verified=sum(bool(i.get("verified")) for i in objectives), paused=paused, ready=states.count("review"),
+                working=active, queued=states.count("queued"),
+                blocked=states.count("blocked"), watching=not paused and bool(desktop or state.get("care") or state.get("focus") or (state.get("project") and state["project"].get("metadata", True))
                               or any(i["status"] == "watching" for i in objectives)
-                              or state.get("continuous") or state["watch"] > time.time()),
+                              or state.get("continuous") or state["watch"] > now),
                 projectIssue=bool(state.get("project") and not state["project"]["ok"]),
                 last=history[0]["summary"] if history else None)

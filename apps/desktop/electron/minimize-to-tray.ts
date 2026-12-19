@@ -189,7 +189,7 @@ export function createMinimizeToTray(options: Options) {
             ...(process.platform === 'darwin'
               ? [
                   {
-                    label: 'Life & background work',
+                    label: 'PULSE activity',
                     click: () => {
                       restore()
                       if (primary && !primary.isDestroyed()) primary.webContents.send('pulse:show-life')

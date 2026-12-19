@@ -10,7 +10,7 @@ import { useTranscriptWindow } from '@/components/assistant-ui/thread/transcript
 import { type RestoreMessageTarget } from '@/components/assistant-ui/thread/types'
 import { UserEditComposer } from '@/components/assistant-ui/thread/user-edit-composer'
 import { UserMessage } from '@/components/assistant-ui/thread/user-message'
-import { Orb } from '@/app/life/orb'
+import { PulseMark } from '@/app/life/pulse-mark'
 import { LifeIntro } from '@/app/life'
 import { Intro, type IntroProps } from '@/components/chat/intro'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -165,7 +165,7 @@ export const Thread = memo(function Thread({
   // empty sessions share the same home, including during a temporary API outage.
   const welcome = (
     <LifeIntro>
-      <Orb />
+      <PulseMark />
       {intro && <Intro {...intro} />}
     </LifeIntro>
   )
