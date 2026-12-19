@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, ArrowUpRight, CalendarClock, Check, CirclePause, Feather, Play, RefreshCw } from 'lucide-react'
+import { Activity, ArrowUpRight, Check, CirclePause, Feather, Play, RefreshCw } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -11,10 +11,14 @@ import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Panel } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
 
+import { type Heartbeat, type Focus, type Care, Today, PulseSignal, FolderCare } from './continuity'
 import { type Objective, Objectives } from './objectives'
 
 type Summary = { failed: number; due: number; pending: number; scheduled: number }
 type Draft = {
+  kind?: string
+  reply?: string
+  answered?: boolean
   id: string
   text: string
   status: string
@@ -26,7 +30,11 @@ type Draft = {
   rating?: string
 }
 type Life = {
+  heartbeat?: Heartbeat
   work: {
+    care?: Care
+    focus?: Focus
+    alerts?: boolean
     project?: { metadata?: boolean; path: string; checked: number; report: string; ok: boolean }
     objectives?: Objective[]
     csv_frozen?: boolean
@@ -62,7 +70,11 @@ function useLife(live = false) {
     queryFn: () => pulseApi<Life>(request),
     staleTime: 15000,
     refetchInterval: live
-      ? q => (q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ? 8000 : 60000)
+      ? q =>
+          q.state.data?.work?.items.some(i => ['working', 'queued'].includes(i.status)) ||
+          q.state.data?.work?.focus?.reply
+            ? 8000
+            : 30000
       : false,
     retry: false
   })
@@ -88,6 +100,8 @@ function headline(s: Summary) {
 }
 
 type Presence = {
+  heartbeat?: Heartbeat
+  checkIn?: boolean
   enabled: boolean
   paused: boolean
   ready: number
@@ -117,30 +131,36 @@ export function LifeIntro({ children }: { children: ReactNode }) {
   if (!d?.enabled || isError) return <>{children}</>
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const status = d.paused
-    ? 'Paused'
-    : d.working
-      ? 'Drafting'
-      : d.watching
-        ? 'Observing'
-        : d.queued
-          ? 'Queued'
-          : 'Available'
-  const available = d.objectiveIssues
-    ? 'A delegated objective needs attention.'
-    : d.verified
-      ? 'Verified project results are ready in Life.'
-      : d.ready
-        ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
-        : d.projectIssue
-          ? 'Your project check needs attention.'
-          : d.blocked
-            ? 'A task needs your attention.'
-            : d.last
-              ? headline(d.last)
-              : 'What would you like to work on?'
+  const status =
+    !d.paused && d.heartbeat
+      ? d.heartbeat.status
+      : d.paused
+        ? 'Paused'
+        : d.working
+          ? 'Drafting'
+          : d.watching
+            ? 'Observing'
+            : d.queued
+              ? 'Queued'
+              : 'Available'
+  const available = d.checkIn
+    ? 'I have a check-in for you.'
+    : d.objectiveIssues
+      ? 'A delegated objective needs attention.'
+      : d.verified
+        ? 'Verified project results are ready in Life.'
+        : d.ready
+          ? 'You have ' + d.ready + (d.ready === 1 ? ' draft' : ' drafts') + ' to review.'
+          : d.projectIssue
+            ? 'Your project check needs attention.'
+            : d.blocked
+              ? 'A task needs your attention.'
+              : d.last
+                ? headline(d.last)
+                : 'What would you like to work on?'
   return (
     <div className="flex w-full max-w-xl flex-col items-center gap-3 py-6 text-center">
+      <PulseSignal live={!!d.heartbeat?.fresh && !d.paused} />
       <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground">
         <Activity size={17} /> PULSE <span className="font-normal tracking-normal">· {status}</span>
       </div>
@@ -188,28 +208,16 @@ function LifeView() {
       </div>
     )
   if (!data) return <p className="p-6">Reading your local activity…</p>
-  const { summary, work, enabled, encoding } = data
+  const { work, enabled, encoding } = data
   const box = 'py-4 space-y-3 min-w-0 break-words [&>h2]:font-semibold [&>h2]:text-base'
   const row = 'border-t border-current/10 py-3 text-sm whitespace-pre-wrap'
   const hint = 'text-xs leading-5 text-muted-foreground'
   const busy = change.isPending
   const watch = work.continuous || work.watch > Date.now() / 1000
-  const ready = work.items.filter(i => i.status === 'review').length
-  const running = work.items.find(i => i.status === 'working')
-  const active =
-    work.items.some(i => i.status === 'queued') ||
-    work.objectives?.some(i => ['queued', 'waiting', 'staged', 'learning'].includes(i.status))
-  const state = !enabled
-    ? 'Paused'
-    : running
-      ? 'Drafting'
-      : active
-        ? 'Queued'
-        : watch ||
-            work.objectives?.some(i => i.status === 'watching') ||
-            (work.project && work.project.metadata !== false)
-          ? 'Observing'
-          : 'Available'
+  const drafts = work.items.filter(i => i.kind !== 'focus')
+  const local = ambientOwnerConnectionId() === 'local'
+  const submit = (action: string, id = '', value = '') => change.mutateAsync({ action, id, value })
+  const state = enabled ? data.heartbeat?.status || 'Waiting' : 'Paused'
   const send = (action: string, id = '', value = '') => change.mutate({ action, id, value })
   const tabs = ['Today', 'Projects', 'Brain', 'Timeline', 'Controls']
   return (
@@ -217,7 +225,7 @@ function LifeView() {
       <header className="flex items-center gap-3 pb-4">
         <Activity size={18} />
         <span className="text-lg font-semibold tracking-tight">Life</span>
-        <span className={hint}>{state}</span>
+        {tab !== 'Today' && <span className={hint}>{state}</span>}
         <div className="flex-1" />
         <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
           <RefreshCw size={14} />
@@ -252,47 +260,28 @@ function LifeView() {
       <div className="min-h-0 flex-1 overflow-y-auto pb-4 pr-2" key={tab}>
         {tab === 'Today' && (
           <>
-            <div className="pb-4 pt-6">
-              <h1 className="text-2xl font-semibold tracking-tight">
-                {ready
-                  ? ready === 1
-                    ? 'One draft is ready'
-                    : ready + ' drafts are ready'
-                  : running
-                    ? 'Working on your brief'
-                    : !enabled
-                      ? 'What can I take off your plate?'
-                      : active
-                        ? 'Waiting for the next check'
-                        : 'Ready when you need me'}
-              </h1>
-              <button
-                className="mt-2 flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-                onClick={() => setTab('Projects')}
-              >
-                <CalendarClock size={14} />
-                {headline(summary)}
-                <ArrowUpRight size={13} />
-              </button>
-            </div>
-            {!!work.objectives?.length && (
-              <button className="mb-3 block text-left text-sm hover:underline" onClick={() => setTab('Projects')}>
-                {work.objectives.filter(i => i.verified).length} verified ·{' '}
-                {work.objectives.filter(i => i.status === 'blocked').length} blocked · View delegated work{' '}
-                <ArrowUpRight className="inline" size={13} />
-              </button>
-            )}
-            {work.project && work.project.metadata !== false && (
-              <button className="mb-5 block text-left text-sm hover:underline" onClick={() => setTab('Projects')}>
-                {work.project.report} <ArrowUpRight className="inline" size={13} />
-              </button>
-            )}
-            {ready > 0 && (
-              <Button size="sm" variant="outline" onClick={() => setCompose(!compose)}>
-                {compose ? 'Hide editor' : 'New brief'}
+            <Today
+              focus={work.focus}
+              heartbeat={data.heartbeat}
+              enabled={enabled}
+              send={submit}
+              busy={busy}
+              messages={work.items.filter(i => i.kind === 'focus')}
+              items={work.objectives || []}
+              open={setTab}
+              folder={work.project?.path}
+              care={work.care}
+              model={model}
+              alerts={work.alerts}
+              local={local}
+            />
+            <div className="mb-3 flex items-center justify-between border-t border-(--ui-stroke-tertiary) pt-4">
+              <h2 className="text-sm font-semibold">Drafts & reminders</h2>
+              <Button size="sm" variant="ghost" disabled={!enabled} onClick={() => setCompose(!compose)}>
+                {compose ? 'Close editor' : 'New brief'}
               </Button>
-            )}
-            {(ready === 0 || compose) && (
+            </div>
+            {compose && (
               <>
                 <div className="rounded-xl border border-current/15 bg-current/[.025] p-4">
                   <label htmlFor="brief" className="flex items-center gap-2 text-sm font-medium">
@@ -350,7 +339,7 @@ function LifeView() {
                 </p>
               </>
             )}
-            {work.items.map(i => (
+            {drafts.map(i => (
               <article key={i.id} className={'mt-4 space-y-3 ' + row}>
                 <p className={hint}>
                   {date(i.created)} · {i.model} · {i.rating || i.status}
@@ -420,8 +409,8 @@ function LifeView() {
               ) : (
                 <>
                   <p className={hint}>
-                    Choose a local folder for delegated work. Each input file requires separate approval. Optional
-                    checks inspect README.md and TESTPLAN.md metadata every five minutes.
+                    Select a local folder. Choose individual files or enable ongoing work for selected file types.
+                    Optional checks inspect README.md and TESTPLAN.md metadata every five minutes.
                   </p>
                   {ambientOwnerConnectionId() === 'local' ? (
                     <>
@@ -479,6 +468,16 @@ function LifeView() {
               )}
             </section>
             <section className={box}>
+              {local && work.project && (
+                <FolderCare
+                  key={work.project.path}
+                  care={work.care}
+                  folder={work.project.path}
+                  enabled={enabled}
+                  busy={busy}
+                  send={submit}
+                />
+              )}
               {work.project && ambientOwnerConnectionId() === 'local' && (
                 <Objectives
                   key={work.project.path}
@@ -553,7 +552,7 @@ function LifeView() {
               {!data.facts.length && <p className={hint}>No active user facts returned.</p>}
               {data.facts.map(f => (
                 <div className={row} key={f.id}>
-                  {f.content}
+                  <span>{f.content}</span>
                   <p className={hint}>
                     {f.kind} · {f.scope || 'Global'} · {f.source} · {Math.round(f.confidence * 100)}% confidence
                   </p>
@@ -674,8 +673,8 @@ function LifeView() {
             </Button>
             <h3 className="text-sm font-medium">Local data</h3>
             <p className={hint}>
-              Clear drafts, queued work and Life events. Ratings in Brain, review counts and your other scheduled jobs
-              are preserved.
+              Clear drafts, focus, check-ins and Life events. Project permissions remain active. Ratings in Brain,
+              review counts and your other scheduled jobs are preserved.
             </p>
             <Button
               size="sm"

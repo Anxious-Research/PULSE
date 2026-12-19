@@ -19,10 +19,17 @@ Update the existing source installation with `pulse update --channel main`. Reop
 3. Leave the Mac awake. The existing scheduler processes eligible work. For operation after quitting Desktop, use `pulse gateway status` and keep the existing gateway running. No additional service is installed. The deterministic project actions require no model or internet. Existing chat, tools and jobs retain their own provider settings.
 4. On return, inspect **Projects → Plan and evidence**. Output names start with PULSE- in the chosen folder. Check the method, counts, target, SHA-256 and Brain receipt. A file verified earlier can be changed later by another application. **Stop objective** revokes future work. **Stop all and forget folder** removes all queued tasks and the project registration. It preserves results and historical Brain evidence. Discard a result by removing its separate output file after stopping the watch. Source files are never overwritten.
 
+### Automatic work
+
+**Start automatic work** grants the selected actions for one registered folder. Within about a minute of an eligible scheduler check, Life considers one changed file. The grant covers existing and new directly contained files, with at most 250 directory entries including outputs. Only plain files with supported names and sizes qualify. No hidden files, links, subfolders or PULSE- outputs are selected. No-ops produce no copies. Model suggestions only change the order of approved categories. The worker rechecks the original hash, folder identity and approval before publication. **Stop automatic work** revokes this authority. An ordinary focus, chat message or filename cannot authorize a new operation.
+
+Up to 12 automatic jobs may start per rolling day. This is separate from the 12 Life model attempts. When the list of 20 objectives fills, the oldest verified automatic entry without dependents can leave the list. Its output stays on disk. If no entry qualifies, free a slot in Projects. A folder exceeding 250 entries must be reorganized by the owner. The list of supported automatic actions is Markdown task extraction, CSV deduplication, JSON comma repair and Python colon repair. Function generation still requires a separate reviewed objective.
+
 ### Supported requests and exact limits
 
 | Request | Approved file | Acceptance |
 |---|---|---|
+| Extract open tasks | release.md | Separate tab-delimited text with source line numbers and unchecked Markdown tasks. Skips fenced examples and completed items. No task is executed. |
 | Remove duplicate rows | data/export.csv | Unique exact rows, first occurrence order, original fields and header. UTF-8 comma output. Ambiguous delimiter, ragged rows or duplicate headers block. |
 | Fix JSON trailing commas | config.json | Preserve string contents, remove trailing separators and parse strictly. Reject duplicate keys. |
 | Repair missing block colons | src/module.py | The isolated Python compiler accepts the result. No imports, project tests or behavior claims. |
@@ -52,6 +59,7 @@ Use the repository-supported development Python and installed Desktop dependenci
 
 ```sh
 scripts/run_tests.sh tests/test_brain*.py
+PULSE_TEST_LOCAL_MODEL=qwen3.5:0.8b python scripts/life_autonomy_check.py
 python scripts/life_evidence.py
 python scripts/life_gateway_check.py
 python scripts/life_soak.py --seconds 200 --period 45
@@ -62,9 +70,9 @@ npm run typecheck
 npx playwright test e2e/life.spec.ts
 ```
 
-For a local draft test, set PULSE_E2E_LOCAL_DRAFT=1 and PULSE_E2E_LIFE_MODEL to an installed supported model. PULSE_DESKTOP_PYTHON should point to the checkout's development interpreter. The Electron test substitutes a file picker and chat provider. The scheduler, approval API, Brain, project files and generated function are real. The foreground gateway test uses the real CLI in another temporary home.
+For local check-ins and drafts, set PULSE_E2E_FOCUS=1, PULSE_E2E_LOCAL_DRAFT=1 and PULSE_E2E_LIFE_MODEL to an installed supported model. PULSE_DESKTOP_PYTHON should point to the checkout's development interpreter. The Electron test substitutes a file picker and chat provider. The scheduler, approval API, Brain, project files and generated function are real. The foreground gateway test uses the real CLI in another temporary home.
 
-## Acceptance record on macOS arm64
+## Earlier acceptance record on macOS arm64 at 2d801961
 
 These observations used disposable profiles. The classifications below apply to the named behaviors, not the whole product.
 
@@ -87,3 +95,21 @@ These observations used disposable profiles. The classifications below apply to 
 The regression run covered 53 files with 856 passing tests and two skips. This is a selected suite. Full arbitrary project engineering, sandboxed Git worktree application, automatic development of novel tools, cross-provider personal-model evaluation and full transactional recovery of ambiguous memory writes remain open. The current permissions do not grant any of these capabilities.
 
 In a separate warm scheduler probe, an idle interval of 12.02 seconds including one tick used 0.009 process CPU seconds. A 9,000-row CSV with 8,000 duplicates reached verified status in 0.081 seconds and used 0.038 process CPU seconds. Peak process RSS was 45.8 MiB. These are single observations without Electron or model weights. The Electron run used a real local qwen3.5:4b for the draft, then reopened the temporary Desktop profile after the function test and displayed the verified file. The registration-only option did not enable README checks.
+
+## Standing focus and automatic work on macOS arm64
+
+The previous worker depended on a target filename or a reminder watch. The same profile now feeds Life from the gateway or desktop scheduler. The worker considers authorized changes, advances one objective through independent checks, then reviews the owner's focus using Brain evidence. The existing API and Desktop expose results, corrections and activity. A model response can change category order but cannot add file permissions. Follow [the activation guide](pulse-life.md) for setup and controls.
+
+| Requirement | Status | Evidence and limit |
+|---|---|---|
+| Work without another message | VERIFIED | In a temporary profile, the real scheduler started with an empty folder. Two files arrived later. The script read back a line-numbered open task at 66.6 s and a deduplicated CSV at 126.2 s. The unapproved JSON stayed untouched. |
+| Resource use | VERIFIED | A single timed run of the scheduler fixture took 127.82 s, 0.77 s user CPU and 1.12 s system CPU. The macOS time utility reported peak RSS of 40,452,096 bytes. This excludes Electron and Ollama. It is not a battery or whole-system measurement. |
+| Decision and correction loop | PARTIAL | Tests inject a category choice, confirm the next file order changes, check that rejection clears the priority and verify that an explicit preference enters the next prompt. No long-term improvement in conversational accuracy has been measured. |
+| Legacy profile | VERIFIED | The integration fixture reads the previous work and review shapes with an existing draft and selected project. It records a fresh tick, preserves the draft and grants no new access. No migration is required. |
+| Reliability and revocation | VERIFIED | Tests cover queue rollover without dropping manual or dependency-linked entries, budget recovery, stale sources, link refusal, no-op detection, pending context on revocation and cancellation during inference. |
+| Notification delivery | IMPLEMENTED BUT UNVERIFIED | Event selection and opt-in are covered. Native banner delivery under macOS notification permissions was not exercised. |
+| General project agent | PARTIAL | File work is restricted to the listed transformations. Free-form project decomposition, application control and unrestricted repository changes are outside this worker. |
+
+A selected regression run across 54 files passed 866 tests with two skips. A further run of the autonomy module passed all 11 cases including the legacy-profile check added after that suite. The original seven-day, real login and sleep/wake checks remain open.
+
+Desktop build and 38 selected frontend tests passed. In separate Electron runs, the local 4B model identified the Intel tester task in the check-in and the owner saved a reply in Brain. The lightweight model also passed the reply flow. A first-window timeout occurred in the separate project case, which passed on retry in 28 seconds. A small model proposed CSV for a notes-only goal. The new category check falls back to owner order on recognized conflicts. It is a limited keyword check, not general language understanding.

@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type CSSProperties, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
+import { useLifeAlerts } from '@/app/life/alerts'
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { BootFailureOverlay } from '@/components/boot-failure-overlay'
 import { ConfirmHost } from '@/components/confirm-host'
@@ -197,6 +198,7 @@ export { WiredPane } from './context'
 const HANDOFF_CREATE_LEG_METHODS = new Set(['config.set', 'session.close', 'session.create'])
 
 export function ContribWiring({ children }: { children: ReactNode }) {
+  useLifeAlerts()
   const queryClient = useQueryClient()
   const location = useLocation()
   const navigate = useNavigate()

@@ -925,7 +925,7 @@ async def change_brain_life(body: Dict[str, str], profile: Optional[str] = None)
     def apply():
         try:
             result = change(body.get("action"), body.get("id", ""), body.get("value", ""))
-            if body.get("action") in ("assign", "retry", "watch", "watch_continuous"):
+            if body.get("action") in ("assign", "retry", "watch", "watch_continuous", "follow", "focus_reply", "remember_reply"):
                 start_work()
             return result
         except ValueError as exc:

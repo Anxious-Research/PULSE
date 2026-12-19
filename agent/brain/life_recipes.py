@@ -19,10 +19,12 @@ class Result:
     evidence: str
     attempts: int = 1
     lesson: str = ""
+    changed: bool = True
 
 
 # Descriptions are the approval contract. Do not silently generalize a grant.
 RECIPES = {
+    "notes": ("md", "txt", "Extract open Markdown tasks and verify their source lines"),
     "csv": ("csv", "csv", "Remove exact duplicate rows, preserve first occurrence and verify all fields"),
     "json": ("json", "json", "Remove trailing commas outside strings and verify strict JSON with unique keys"),
     "python": ("py", "py", "Repair missing block colons and check compilation only"),
@@ -37,6 +39,7 @@ def plan(goal, source):
     if re.search(r"\b(not|don't|never|unless|maybe|delete|upload|push|send|deploy|overwrite|nahi|mat)\b", goal, re.I):
         raise ValueError("Ambiguous or external action. Choose one local result")
     patterns = {
+        "notes": r"\b(tasks?|checklist|todos?)\b",
         "csv": r"\b(dedupe|deduplicate|duplicates?|dupes?)\b",
         "function": r"\b(function|helper|transformer)\b",
         "json": r"\b(repair|fix|clean|sahi|theek|trailing)\b",
@@ -114,7 +117,7 @@ def _csv(text, learned):
             lesson = f"Comma failed. Strict dialect v2 passed {candidate}/12 vs {old}/12 on control tables"
     return Result(output.encode(), "strict dialect v2" if fallback or learned else "comma v1",
                   f"{len(unique)} unique rows · {len(rows)-1-len(unique)} duplicates removed · fields verified",
-                  1 + int(fallback), lesson)
+                  1 + int(fallback), lesson, changed=len(unique) != len(rows) - 1)
 
 
 def _unique(pairs):
@@ -136,7 +139,7 @@ def _json(text):
         raise ValueError("Empty element cannot be repaired safely")
     json.loads(output, object_pairs_hook=_unique, parse_constant=_invalid)
     removed = len(text) - len(output)
-    return Result(output.encode(), "JSON token repair v1", f"{removed} trailing commas removed · strict parse passed")
+    return Result(output.encode(), "JSON token repair v1", f"{removed} trailing commas removed · strict parse passed", changed=bool(removed))
 
 
 def _python(text):
@@ -160,7 +163,7 @@ else:
         problem = json.loads(check.stdout)
         if problem is None:
             return Result(candidate, "Python block repair v1",
-                          f"{n} colons added · compilation passed · behavior untested", n + 1)
+                          f"{n} colons added · compilation passed · behavior untested", n + 1, changed=bool(n))
         msg, lineno, position = problem
         if "expected ':'" not in msg or not position or not lineno or lineno > len(lines) or n == 12:
             raise ValueError(f"Unsupported syntax error on line {lineno}")
@@ -232,10 +235,36 @@ def _function(text, previous=()):
     raise ValueError("No supported text transformation fits all examples")
 
 
+def _notes(text):
+    lines = text.splitlines()
+    tasks = []
+    fence = ""
+    for number, line in enumerate(lines, 1):
+        if fence:
+            if re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + ",}", line.strip()):
+                fence = ""
+            continue
+        marker = re.match(r"^\s*(`{3,}|~{3,})", line)
+        if marker:
+            fence = marker[1]
+            continue
+        match = re.match(r"^\s*[-+*]\s+\[ \]\s+(.+?)\s*$", line)
+        if match and match[1].strip():
+            tasks.append((number, match[1].strip()))
+    data = "".join(f"{n}\t{task}\n" for n, task in tasks).encode()
+    recovered = [line.split("\t", 1) for line in data.decode().splitlines()]
+    if len(recovered) != len(tasks) or any(not lines[int(n)-1].rstrip().endswith(task) for n, task in recovered):
+        raise ValueError("Task line verification failed")
+    return Result(data, "Markdown checklist v1", f"{len(tasks)} open task{'s' if len(tasks) != 1 else ''} · source lines verified",
+                  changed=bool(tasks))
+
+
 def transform(recipe, raw, learned=False, previous=()):
     text = raw.decode("utf-8-sig")
     if len(text) > 64000 and recipe in ("json", "python", "function"):
         raise ValueError("Code and JSON are limited to 64000 characters")
+    if recipe == "notes":
+        return _notes(text)
     if recipe == "csv":
         return _csv(text, learned)
     if recipe == "json":

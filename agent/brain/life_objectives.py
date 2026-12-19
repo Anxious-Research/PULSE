@@ -249,6 +249,10 @@ def _advance(state, item, now):
         expected = f"PULSE-{item['id'][:12]}-{item['input_hash'][:12]}.{RECIPES[item['recipe']][1]}"
         if item["output"] != expected or "/" in expected:
             raise ValueError("Invalid result path")
+    if item.get("care"):
+        care = state.get("care")
+        if not care or care["id"] != item["care"] or item["recipe"] not in care["kinds"]:
+            raise ValueError("Folder automation stopped")
     if item["status"] == "learning":
         with _root(state["project"]) as root:
             if (digest(_read(root, item["source"])) != item["input_hash"]
@@ -270,6 +274,10 @@ def _advance(state, item, now):
     with _root(state["project"]) as root:
         raw = _read(root, item["source"])
         fingerprint = digest(raw)
+        if item.get("care") and fingerprint != item.get("observed"):
+            item.update(status="stopped", reason="New revision detected · pending recheck")
+            state["care"]["seen"].pop(item["source"], None)
+            return
         if item["status"] == "watching" and fingerprint == item.get("input_hash"):
             if digest(_read(root, item["output"], LIMIT*2)) != item["output_hash"]:
                 raise ValueError("Output changed after verification. Owner edits preserved")

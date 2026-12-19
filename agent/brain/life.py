@@ -86,7 +86,15 @@ def snapshot():
     procedures = [dict(goal=p.goal, successes=p.success_count, failures=p.failure_count,
                        status=p.status) for p in list_procedures(vault)] if vault else []
     log = _review_log()
-    return dict(work=read(), encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
+    from .life_autonomy import tick_status
+    from agent.estop import is_engaged
+    work = read()
+    heartbeat = tick_status(work, log, time.time())
+    if is_engaged():
+        heartbeat.update(status="Stopped", fresh=False)
+    for i in work["items"]:
+        i.pop("context", None)
+    return dict(work=work, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
                 history=log.get("history", []), jobs=jobs, intentions=intentions,
                 gateway=bool(owns_cron_tick_for() or live_gateway_ticking()),
                 facts=facts, projects=[p["title"] for p in model.projects] if model else [],
@@ -97,7 +105,9 @@ def change(action, node_id="", value=""):
     from .prospects import cancel_intention, complete_intention
     from .user_model import facts_for_scope, supersede_user_fact
 
-    from . import life_objectives
+    from . import life_objectives, life_autonomy
+    if action in life_autonomy.ACTIONS:
+        return life_autonomy.change(action, node_id, value)
     if action in life_objectives.ACTIONS:
         return life_objectives.change(action, node_id, value)
     flag, _ = _paths()
@@ -145,14 +155,21 @@ def schedule_pass():
         recover()
     except Exception:
         logger.warning("Memory recovery incomplete", exc_info=True)
-    review_if_due()
     if not (root / "enabled").exists():
         return
+    now = int(time.time())
+    try:
+        review_if_due(now)
+    except Exception:
+        logger.warning("Life review unavailable", exc_info=True)
+    log = _review_log()
+    if not 0 <= now - log.get("tick", 0) < 30:
+        atomic_json_write(_paths()[1], dict(log, tick=now), mode=0o600)
     from .life_work import read
     state = read()
     project = state.get("project")
     from .life_objectives import due
-    if due(state, time.time()):
+    if (due(state, now) or any(state.get(k) and state[k]["next"] <= now for k in ("care", "focus"))):
         start_work()
         return
     if (project and project.get("metadata", True) and not 0 <= time.time() - project["checked"] < 300) or state.get("continuous"):
@@ -192,10 +209,18 @@ def presence():
     if not enabled:
         return {"enabled": False}
     state = read()
-    history = _review_log().get("history", [])
+    from .life_autonomy import tick_status
+    log = _review_log()
+    history = log.get("history", [])
     states = [item["status"] for item in state["items"]]
     objectives = state.get("objectives", [])
-    return dict(enabled=True, objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
+    alerts = [dict(id=i["id"], at=i["finished"], kind="message")
+              for i in state["items"] if i["kind"] == "focus" and i["status"] == "review"]
+    alerts.extend(dict(id=i["id"], at=i["verified"], kind="verified")
+                  for i in objectives if i.get("verified") and i["status"] in ("verified", "watching"))
+    alert = max(alerts, key=lambda a: a["at"], default=None)
+    return dict(enabled=True, checkIn=any(a["kind"] == "message" for a in alerts),
+                alert=alert if state.get("alerts") else None, heartbeat=tick_status(state, log, time.time()), objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
                 verified=sum(bool(i.get("verified")) for i in objectives), paused=is_engaged(), ready=states.count("review"),
                 working="working" in states, queued=states.count("queued"),
                 blocked=states.count("blocked"), watching=bool((state.get("project") and state["project"].get("metadata", True))
