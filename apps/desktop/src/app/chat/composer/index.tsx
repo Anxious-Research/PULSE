@@ -28,6 +28,7 @@ import { useStoreSelector, useStoresSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import { interceptsTypedVoiceStop } from '@/lib/voice-stop-word'
 import { sessionCompacting } from '@/store/compaction'
+import { isFreshDraftScope } from '@/store/composer'
 import { browseBackward, browseForward, deriveUserHistory, isBrowsingHistory } from '@/store/composer-input-history'
 import { POPOUT_WIDTH_REM } from '@/store/composer-popout'
 import { parkQueuedPrompts, removeQueuedPrompt, unparkQueuedPrompts } from '@/store/composer-queue'
@@ -1113,7 +1114,10 @@ export function ChatBar({
     maxRecordingSeconds,
     // Voice barge-in mid-generation halts the run like the Stop button.
     onInterrupt: haltRun,
-    onSubmit,
+    onSubmit: (text, options) => {
+      const draft = draftScopeRef.current
+      return onSubmit(text, { ...options, composerScope: isFreshDraftScope(draft) ? null : draft })
+    },
     onTranscribeAudio,
     sessionId,
     target: scope.target

@@ -2,6 +2,7 @@ import type { PromptSubmitResult } from '@pulse/shared'
 import { type MutableRefObject, useCallback } from 'react'
 
 import { resolveOwnerNow } from '@/api/client'
+import { $interfaceMode } from '@/store/interface-mode'
 import { ownerCommand } from '@/app/life/owner-command'
 import { captureWorkRequest } from '@/app/life/chat'
 import { translateNow, type Translations } from '@/i18n'
@@ -179,6 +180,12 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
         !options.displayText &&
         !options.sessionId &&
         !(options.attachments ?? scope.readAttachments()).length
+      const companion =
+        scope === MAIN_SUBMIT_SCOPE &&
+        options?.composerScope !== undefined &&
+        !options.displayKind &&
+        !options.fromQueue &&
+        $interfaceMode.get() === 'simple'
       const observeWork = ownerInput ? captureWorkRequest(rawText.trim()) : undefined
 
       // Drop undefined/null holes a session switch or draft restore can leave in
@@ -963,6 +970,7 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
           // Typed into the floating HUD, so the user is looking at another app
           // rather than at PULSE. The gateway turns this into a per-turn hint
           // to read the window underneath and work in it.
+          ...(companion && { surface: 'companion' }),
           ...($hudMode.get() && { surface: 'hud' }),
           // A GPT-Live delegation: the text is a voice transcript and the reply
           // will be spoken by the voice model. Wins over HUD for this turn.

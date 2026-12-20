@@ -443,7 +443,7 @@ describe('usePromptActions HUD surface', () => {
       <Harness onReady={h => (handle = h)} refreshSessions={async () => undefined} requestGateway={requestGateway} />
     )
 
-    await handle!.submitText("what's under you rn?")
+    await handle!.submitText("what's under you rn?", { composerScope: null })
 
     return submitted[0]
   }
@@ -452,8 +452,8 @@ describe('usePromptActions HUD surface', () => {
     expect(await submitFrom('hud')).toMatchObject({ surface: 'hud' })
   })
 
-  it('says nothing about the surface from the app window', async () => {
-    expect(await submitFrom('app')).not.toHaveProperty('surface')
+  it('keeps the user text verbatim and requests Companion replies from the main window', async () => {
+    expect(await submitFrom('app')).toMatchObject({ surface: 'companion', text: "what's under you rn?" })
   })
 })
 

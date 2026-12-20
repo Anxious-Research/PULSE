@@ -1,3 +1,5 @@
+import { $interfaceMode } from '@/store/interface-mode'
+import { companionReply } from '@/lib/companion-reply'
 import { useStore } from '@nanostores/react'
 import { computed } from 'nanostores'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -127,6 +129,12 @@ export function useComposerVoice({
     }
   }, [capturing, surfaceId])
 
+  const spokenText = (text: string) => {
+    if ($interfaceMode.get() !== 'simple') return text
+    const user = $messages.get().findLast(m => m.role === 'user' && !m.hidden)
+    return user ? companionReply(text, chatMessageText(user)) : text
+  }
+
   /** Auto-speak selector: the latest unspoken reply only — a backlog collapses to the newest. */
   const pendingResponse = () => {
     const messages = $messages.get()
@@ -146,7 +154,7 @@ export function useComposerVoice({
     return {
       id: last.id,
       pending: Boolean(last.pending),
-      text,
+      text: spokenText(text),
       turnKey: assistantTurnKey(sessionId, messages, last.id)
     }
   }
@@ -159,7 +167,8 @@ export function useComposerVoice({
   const pendingTurnResponse = () => {
     const messages = $messages.get()
 
-    return collectUnspokenTurnSpeech(messages, resolveSpokenReply(sessionId, messages)?.id ?? null)
+    const reply = collectUnspokenTurnSpeech(messages, resolveSpokenReply(sessionId, messages)?.id ?? null)
+    return reply ? { ...reply, text: spokenText(reply.text) } : null
   }
 
   const consumePendingResponse = () => {

@@ -3,7 +3,13 @@ import { test, expect } from './test'
 
 test('Companion and Workspace preserve a draft and chat across view changes', async () => {
   test.setTimeout(210000)
-  const fixture = await setupMockBackend()
+  const lead = 'The design review is at ten.'
+  const context = 'The team will compare both proposals and pick one before lunch. '
+  const fixture = await setupMockBackend({
+    mockServer: {
+      replyForPrompt: () => lead + '\n\n' + context.repeat(5)
+    }
+  })
   try {
     await waitForAppReady(fixture, 60000)
     const { page } = fixture
@@ -30,8 +36,14 @@ test('Companion and Workspace preserve a draft and chat across view changes', as
     await expect(composer).toHaveText('Summarize my notes')
     await composer.click()
     await page.keyboard.press('Enter')
-    const answer = page.getByText(/Hello from the mock inference server/)
+    const answer = page.getByText(lead, { exact: true })
     await expect(answer.first()).toBeVisible({ timeout: 30000 })
+    const show = page.getByRole('button', { name: 'Show full reply' })
+    await expect(show).toBeVisible()
+    await expect(page.getByText(/team will compare/).first()).toBeHidden()
+    await show.click()
+    await expect(page.getByText(/team will compare/).first()).toBeVisible()
+    await page.getByRole('button', { name: 'Show less' }).click()
     for (const [phrase, button] of [
       ['workspace kholo', workspace],
       ['back to chat', companion]

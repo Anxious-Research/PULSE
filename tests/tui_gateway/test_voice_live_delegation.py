@@ -107,6 +107,13 @@ class TestVoiceLiveTurnNote:
         assert note.startswith(voice_live.VOICE_LIVE_TURN_NOTE)
         assert "User: what's the weather" in note
 
+    def test_companion_style_is_turn_scoped(self, busy_session):
+        turn = {"session_id": "sid", "text": "kya hua?", "queued": True}
+        server._methods["prompt.submit"]("r1", {**turn, "surface": "companion"})
+        assert "PULSE Companion" in server._hud_surface_note(busy_session)
+        server._methods["prompt.submit"]("r2", turn)
+        assert server._hud_surface_note(busy_session) == ""
+
     def test_voice_context_ignored_off_the_live_surface(self, busy_session):
         server._methods["prompt.submit"](
             "r1", {"session_id": "sid", "text": "x", "queued": True, "voice_context": "User: smuggled"})

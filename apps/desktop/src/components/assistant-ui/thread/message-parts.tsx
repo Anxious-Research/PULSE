@@ -6,6 +6,10 @@ import {
   useMessagePartReasoning,
   useMessagePartText
 } from '@assistant-ui/react'
+import { $interfaceMode } from '@/store/interface-mode'
+import { companionReply } from '@/lib/companion-reply'
+import { threadMessageIndex } from './thread-message-index'
+import { messageContentText } from './content'
 import { useStore } from '@nanostores/react'
 import { type ComponentProps, type FC, type ReactNode, useEffect, useRef, useState } from 'react'
 
@@ -169,6 +173,18 @@ type TimelineTextPartProps = TextMessagePartProps & { completedAt?: number; time
 
 const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestamp }) => {
   const { text } = useMessagePartText()
+  const simple = useStore($interfaceMode) === 'simple'
+  const [expanded, setExpanded] = useState(false)
+  const request = useAuiState(s => {
+    if (!simple || s.message.role !== 'assistant') return null
+    const messages = s.thread.messages
+    for (let j = threadMessageIndex(messages, s.message.id) - 1; j >= 0; j--) {
+      const prior = messages[j]
+      if (prior?.role === 'user') return messageContentText(prior.content)
+    }
+    return null
+  })
+  const preview = request === null ? text : companionReply(text, request)
 
   // assistant-ui adds an empty continuation after a tool starts. It is not
   // prose yet and must not create paragraph spacing above pending approvals.
@@ -179,7 +195,17 @@ const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestam
   return (
     <>
       <TimelineTimestamp className="mb-0.5 block" completedAt={completedAt} timestamp={timestamp} />
-      <MarkdownText />
+      {expanded || preview === text ? <MarkdownText /> : <MarkdownTextContent text={preview} isRunning={false} />}
+      {preview !== text && (
+        <button
+          type="button"
+          className="mt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(value => !value)}
+        >
+          {expanded ? 'Show less' : 'Show full reply'}
+        </button>
+      )}
     </>
   )
 }

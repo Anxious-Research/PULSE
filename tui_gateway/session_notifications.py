@@ -842,6 +842,17 @@ def _hud_surface_note(session: dict) -> str:
     """The per-surface note for this turn ("" for the plain app window): HUD → the read-the-window-below
     prior; voice-live → the spoken-delegation contract (transcript in, speakable prose out)."""
     surface = session.get("client_surface")
+    if surface == "companion":
+        return (
+            "[PULSE Companion, this turn only. Reply naturally in the user's language and register, "
+            "including conversational Hinglish when appropriate. For everyday conversation, give the "
+            "direct answer in one or two short sentences and stop. Skip recaps, introductions, "
+            "headings, tool narration and generic offers. For work, do the requested work and lead "
+            "with the verified outcome or the one decision needed. Keep important limits, warnings "
+            "and uncertainty in the first paragraph. Put optional context in a separate paragraph. "
+            "Give full detail when requested or needed for safety. Preserve requested deliverables "
+            "and exact formats. Never imply work happened without evidence.]"
+        )
     if surface == "hud":
         from agent.prompt_builder import hud_surface_note
         from tools.tool_search_catalog import TOOL_CALL_NAME
