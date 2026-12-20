@@ -303,6 +303,7 @@ const BUILTIN_TTS_PROVIDERS = new Set([
   'xai',
   'mistral',
   'gemini',
+  'indicf5',
   'neutts',
   'kittentts',
   'piper',
@@ -311,6 +312,7 @@ const BUILTIN_TTS_PROVIDERS = new Set([
 
 const BUILTIN_STT_PROVIDERS = new Set([
   'local',
+  'macos',
   'local_command',
   'groq',
   'openai',

@@ -22,6 +22,7 @@ from tempfile import TemporaryDirectory
 from typing import Optional, Dict, Any
 
 from utils import is_truthy_value
+from tools.macos_dictation import _transcribe_macos
 from tools.transcription_common import (
     BUILTIN_STT_PROVIDERS, CLOUD_STT_PROVIDERS, DEFAULT_ELEVENLABS_STT_MODEL,
     DEFAULT_GROQ_STT_MODEL, DEFAULT_LOCAL_MODEL, DEFAULT_MISTRAL_STT_MODEL, DEFAULT_PROVIDER,
@@ -130,7 +131,7 @@ def _has_openai_audio_backend() -> bool:
 
 def _is_local_stt_provider(provider: str, stt_config: Dict[str, Any]) -> bool:
     """Whether *provider* is exempt from PULSE's remote upload cap."""
-    return (provider or "").lower().strip() in {"local", "local_command"}
+    return (provider or "").lower().strip() in {"local", "local_command", "macos"}
 
 
 # ---- Provider resolution ------------------------------------------------
@@ -460,6 +461,7 @@ def _transcribe_prepared_audio(
 # Built-in provider -> (stt section, config key, default, treat-empty-as-missing). "local_command"
 # shares ``stt.local``; xAI takes no model (logging-only); deepinfra uses the live catalog when empty.
 _BUILTIN_MODEL_KEYS = {
+    "macos": ("macos", "model", "dictation", False),
     "local": ("local", "model", DEFAULT_LOCAL_MODEL, False),
     "local_command": ("local", "model", DEFAULT_LOCAL_MODEL, False),
     "groq": ("groq", "model", DEFAULT_GROQ_STT_MODEL, True),
@@ -497,6 +499,8 @@ def _dispatch_stt_provider(
         # Looked up in this module at call time so tests may patch ``_transcribe_*``.
         handler = globals()[f"_transcribe_{provider}"]
         model_name = _builtin_model_name(provider, stt_config, model)
+        if provider == "macos" and not language:
+            language = _get_stt_section(stt_config, provider).get("language")
         if provider in ("local", "local_command"):
             model_name = _normalize_local_model(model_name)
         return handler(file_path, model_name, language=language, prompt=prompt)

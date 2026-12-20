@@ -249,6 +249,7 @@ TOOL_CATEGORIES = {
                  [_key("MISTRAL_API_KEY", "Mistral API key", "https://console.mistral.ai/")], tts_provider="mistral"),
             _row("Google Gemini TTS", "preview", "30 prebuilt voices, controllable via prompts",
                  [_key("GEMINI_API_KEY", "Gemini API key", "https://aistudio.google.com/app/apikey")], tts_provider="gemini"),
+            _row("AI4Bharat IndicF5", "local", "Requires IndicF5 setup and an authorised voice sample", tts_provider="indicf5"),
             _row("KittenTTS", "local · free", "Lightweight local ONNX TTS (~25MB), no API key", tts_provider="kittentts",
                  post_setup="kittentts"),
             _row("Piper", "local · free", "Local neural TTS, 44 languages (voices ~20-90MB)", tts_provider="piper",
@@ -260,6 +261,7 @@ TOOL_CATEGORIES = {
     "stt": {
         "name": "Speech-to-Text", "icon": "🎙️",
         "providers": [
+            _row("Mac Dictation", "on device", "Apple Dictation, macOS 26+ with Command Line Tools", stt_provider="macos"),
             _row("Local Whisper", "★ recommended · free", "faster-whisper on-device, no API key", stt_provider="local",
                  post_setup="faster_whisper"),
             _row("PULSE Subscription", "subscription", "Managed OpenAI transcription billed to your subscription",

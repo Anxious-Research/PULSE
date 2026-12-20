@@ -1136,6 +1136,7 @@ DEFAULT_CONFIG = {
             "model": "KittenML/kitten-tts-nano-0.8-int8",  # nano 25MB; micro 41MB; mini 80MB
             "voice": "Jasper",
         },
+        "indicf5": {"reference_audio": "", "reference_text": ""},
         "neutts": {
             "ref_audio": "",  # path to reference voice audio (empty = bundled default)
             "ref_text": "",   # path to reference voice transcript (empty = bundled default)
@@ -1167,6 +1168,7 @@ DEFAULT_CONFIG = {
         "language": "en",
         # Client-side ffmpeg silence trim before cloud upload (local whisper uses VAD): silence
         # inflates upload time, billing and hallucinations. Failure = raw upload.
+        "macos": {"language": ""},
         "cloud_trim_silence": True,
         "cloud_trim_threshold_db": -40,  # quieter than this counts as silence
         "cloud_trim_keep_ms": 300,  # how much of each pause survives (natural pacing)

@@ -251,7 +251,7 @@ export const ENUM_OPTIONS: Record<string, string[]> = {
   'stt.local.model': ['tiny', 'base', 'small', 'medium', 'large-v3'],
   // Speech-to-text backends — kept in sync with the stt block in
   // pulse_cli/config.py (local/groq/openai/mistral/elevenlabs).
-  'stt.provider': ['local', 'groq', 'openai', 'mistral', 'xai', 'elevenlabs'],
+  'stt.provider': ['local', 'macos', 'groq', 'openai', 'mistral', 'xai', 'elevenlabs'],
   // How the desktop voice conversation is wired — tools/voice_live.py owns the
   // gpt-live branch (one full-duplex voice model delegating to PULSE).
   'voice.voice_chat_mode': ['chained', 'gpt-live'],
@@ -355,6 +355,7 @@ export const ENUM_OPTIONS: Record<string, string[]> = {
     'minimax',
     'mistral',
     'gemini',
+    'indicf5',
     'neutts',
     'kittentts',
     'piper'
@@ -478,6 +479,7 @@ export const FIELD_LABELS: Record<string, string> = defineFieldCopy({
     enabled: 'Speech To Text',
     echoTranscripts: 'Echo Transcripts',
     provider: 'Speech-To-Text Provider',
+    macos: { language: 'Dictation language (e.g. hi-IN or en-IN, blank for Mac default)' },
     local: {
       model: 'Local Transcription Model',
       language: 'Transcription Language'
@@ -531,6 +533,10 @@ export const FIELD_LABELS: Record<string, string> = defineFieldCopy({
     gemini: {
       model: 'Gemini TTS Model',
       voice: 'Gemini Voice'
+    },
+    indicf5: {
+      referenceAudio: 'Authorised reference WAV (full path)',
+      referenceText: 'Words spoken in the reference recording'
     },
     neutts: {
       model: 'NeuTTS Model',
@@ -809,6 +815,8 @@ export const SECTIONS: DesktopConfigSection[] = [
       'tts.mistral.voice_id',
       'tts.gemini.model',
       'tts.gemini.voice',
+      'tts.indicf5.reference_audio',
+      'tts.indicf5.reference_text',
       'tts.neutts.model',
       'tts.neutts.device',
       'tts.kittentts.model',
@@ -818,6 +826,7 @@ export const SECTIONS: DesktopConfigSection[] = [
       'tts.deepinfra.voice',
       'stt.local.model',
       'stt.local.language',
+      'stt.macos.language',
       'stt.openai.model',
       'stt.groq.model',
       'stt.mistral.model',

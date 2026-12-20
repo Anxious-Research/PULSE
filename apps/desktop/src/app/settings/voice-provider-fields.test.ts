@@ -17,6 +17,7 @@ describe('voiceProviderKeys', () => {
       'elevenlabs',
       'mistral',
       'gemini',
+      'indicf5',
       'kittentts',
       'piper',
       'deepinfra',

@@ -97,6 +97,14 @@ def warm_tts_provider(tts_config: Optional[Dict[str, Any]] = None, provider: Opt
         tts_config = _origin()._load_tts_config()
     name = (provider or _origin()._get_provider(tts_config) or "").lower().strip()
     result: Dict[str, Any] = {"provider": name, "warmed": False, "action": "noop"}
+    if name == "indicf5":
+        from tools.indicf5 import warm
+        try:
+            warm()
+            result.update(warmed=True, action="warmed")
+        except (OSError, RuntimeError) as exc:
+            result.update(action="error", error=str(exc))
+        return result
     warmer = _local_tts_warmers().get(name)
     if warmer is not None:
         cache = _LOCAL_TTS_MODEL_CACHES.get(name, {})
@@ -140,6 +148,9 @@ def release_tts_provider(provider: Optional[str] = None) -> Dict[str, Any]:
         tts_config = _origin()._load_tts_config()
         _signal_user_tts_provider(_origin()._get_provider(tts_config), tts_config, "release")
     released = 0
+    if not name or name == "indicf5":
+        from tools.indicf5 import release
+        released += release()
     for cache_name, cache in _LOCAL_TTS_MODEL_CACHES.items():
         if not name or cache_name == name:
             released += len(cache)
