@@ -203,6 +203,7 @@ export function ReturnNotice() {
 }
 
 function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [dismissed, setDismissed] = useState('')
   const { query, change } = useLife(true)
@@ -225,13 +226,13 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
           <div dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">
             {pending.description}
           </div>
-          {change.isError && <span>Request expired or unavailable. Refresh to check.</span>}
+          {change.isError && <span>{t.life.approvalUnavailable}</span>}
         </div>
         <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => review('skip')}>
-          Skip
+          {t.life.skip}
         </Button>
         <Button size="sm" disabled={change.isPending} onClick={() => review('allow')}>
-          Allow once
+          {t.life.allowOnce}
         </Button>
       </div>
     )
@@ -247,7 +248,7 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
         <span className="truncate">{update.text}</span>
         <ArrowUpRight size={13} />
       </button>
-      <button aria-label="Dismiss activity" onClick={() => setDismissed(update.id)}>
+      <button aria-label={t.life.dismissActivity} onClick={() => setDismissed(update.id)}>
         ×
       </button>
     </div>
@@ -255,6 +256,7 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
 }
 
 function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
+  const { t } = useI18n()
   const { query } = useLife(true)
   const item = query.data?.work.objectives?.find(i => i.id === id)
   const path = query.data?.work.project?.path
@@ -274,9 +276,9 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
           if (!(await window.pulseDesktop?.revealPath?.(path + '/' + item.output))) navigate(LIFE_ROUTE)
         }}
       >
-        Show verified result
+        {t.life.showVerifiedResult}
       </Button>
-      <button aria-label="Dismiss result" onClick={dismiss}>
+      <button aria-label={t.life.dismissResult} onClick={dismiss}>
         ×
       </button>
     </div>
@@ -284,15 +286,16 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
 }
 
 function ChatAccess({ dismiss }: { dismiss: () => void }) {
+  const { t } = useI18n()
   const { query, change } = useLife()
   if (!query.data?.enabled || query.data.work.care) return null
   return (
     <div className="flex items-center justify-center gap-2 px-4 py-2 text-xs">
       <div>
-        <p className="mb-1 text-center text-muted-foreground">Which project should I work on?</p>
+        <p className="mb-1 text-center text-muted-foreground">{t.life.whichProject}</p>
         <ProjectAccess act={change.mutateAsync} busy={change.isPending} path={query.data.work.project?.path} />
       </div>
-      <button aria-label="Dismiss project request" onClick={dismiss}>
+      <button aria-label={t.life.dismissProjectRequest} onClick={dismiss}>
         ×
       </button>
     </div>
@@ -300,9 +303,10 @@ function ChatAccess({ dismiss }: { dismiss: () => void }) {
 }
 
 export function LifePanel({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n()
   const scope = useStore($apiRequestScope)
   return (
-    <Panel closeLabel="Close Life" onClose={onClose}>
+    <Panel closeLabel={t.life.closeLife} onClose={onClose}>
       <LifeView key={JSON.stringify(scope)} />
     </Panel>
   )

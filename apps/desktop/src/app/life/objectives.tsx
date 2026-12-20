@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/i18n'
 
 export type Objective = {
   id: string
@@ -38,6 +39,7 @@ const field = 'w-full rounded-lg border border-current/15 bg-transparent p-2 tex
 const hint = 'text-xs leading-5 text-muted-foreground'
 
 export function Objectives({ path, items, enabled, busy, frozen, submit }: Props) {
+  const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [preview, setPreview] = useState<{ token: string; criteria: string; value: string }>()
   const [error, setError] = useState('')
@@ -75,17 +77,13 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
       }
     } catch {
       setPreview(undefined)
-      setError(
-        action === 'preview_objective'
-          ? 'Use one supported action and a relative file name. No permission granted.'
-          : 'Refresh to check the current scope and prerequisites.'
-      )
+      setError(action === 'preview_objective' ? t.life.objectivePreviewError : t.life.objectiveScopeError)
     }
   }
   return (
     <section className="space-y-3 border-t border-current/10 py-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Delegated work</h2>
+        <h2 className="font-semibold">{t.life.delegatedWork}</h2>
         <Button
           variant="outline"
           size="sm"
@@ -96,7 +94,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
             setError('')
           }}
         >
-          {editing ? 'Cancel' : 'New objective'}
+          {editing ? t.life.cancel : t.life.newObjective}
         </Button>
       </div>
       {error && (
@@ -108,29 +106,23 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
         <div className="space-y-3 rounded-xl border border-current/15 p-4">
           <input
             className={field}
-            aria-label="Objective"
+            aria-label={t.life.objectiveLabel}
             maxLength={500}
-            placeholder="Remove duplicate rows from my export"
+            placeholder={t.life.objectivePlaceholder}
             value={goal}
             onChange={e => setGoal(e.target.value)}
           />
           <input
             className={field}
-            aria-label="Input file"
+            aria-label={t.life.inputFile}
             placeholder="data/export.csv"
             value={source}
             onChange={e => setSource(e.target.value)}
           />
-          <p className={hint}>
-            Remove duplicate CSV rows, fix JSON trailing commas, repair Python block colons or build a Python text
-            function from examples.
-          </p>
+          <p className={hint}>{t.life.objectiveDesc}</p>
           <details className={hint}>
-            <summary className="cursor-pointer">Function example format</summary>
-            <p>
-              Provide a JSON file with a lowercase name and at least three different input and output pairs. Supported
-              operations include case changes, whitespace, reversal and separators.
-            </p>
+            <summary className="cursor-pointer">{t.life.functionExampleFormat}</summary>
+            <p>{t.life.functionExampleDesc}</p>
             <code>
               {JSON.stringify({
                 name: 'slug',
@@ -144,14 +136,14 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           </details>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={hint}>
-              Priority
+              {t.life.priorityLabel}
               <select className={field} value={priority} onChange={e => setPriority(e.target.value)}>
-                <option value="normal">Normal</option>
-                <option value="high">High</option>
+                <option value="normal">{t.life.priorityNormal}</option>
+                <option value="high">{t.life.priorityHigh}</option>
               </select>
             </label>
             <label className={hint}>
-              Target time (optional)
+              {t.life.targetTime}
               <input
                 type="datetime-local"
                 className={field}
@@ -162,9 +154,9 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           </div>
           {!!items.length && (
             <label className={hint}>
-              Start after
+              {t.life.startAfter}
               <select className={field} value={after} onChange={e => setAfter(e.target.value)}>
-                <option value="">No dependency</option>
+                <option value="">{t.life.noDependency}</option>
                 {items.map(i => (
                   <option key={i.id} value={i.id}>
                     {i.goal}
@@ -175,19 +167,15 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           )}
           <label className="flex gap-2 text-sm">
             <input type="checkbox" checked={repeat} onChange={e => setRepeat(e.target.checked)} />
-            Repeat on changes every five minutes, up to 20 runs
+            {t.life.repeatOnChanges}
           </label>
           {approved && (
             <div className="space-y-2 text-sm">
               <strong>{preview.criteria}</strong>
               <p className="break-all">
-                Read {path}/{source}. Save a new PULSE- file in the project root {repeat ? 'on each change' : 'once'}.
-                Keep the original. No upload or execution of project code.
+                {t.life.objectivePlan(path, source, repeat ? t.life.onChanges : t.life.once)}
               </p>
-              <p className={hint}>
-                The next active scheduler tick starts the work. Stop or forget the folder to revoke access. Existing
-                results stay on disk.
-              </p>
+              <p className={hint}>{t.life.objectiveTickNote}</p>
             </div>
           )}
           <Button
@@ -197,15 +185,11 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
               void (approved ? send('delegate', preview.token, request) : send('preview_objective', '', request))
             }
           >
-            {approved ? 'Approve and queue' : 'Review plan'}
+            {approved ? t.life.approveAndQueue : t.life.reviewPlan}
           </Button>
         </div>
       ) : (
-        !items.length && (
-          <p className={hint}>
-            Grant access to one file at a time. Each result is saved in the project and checked on disk.
-          </p>
-        )
+        !items.length && <p className={hint}>{t.life.objectivesEmpty}</p>
       )}
       {items.map(item => (
         <article key={item.id} className="space-y-2 break-words border-t border-current/10 py-3 text-sm">
@@ -215,8 +199,8 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           </div>
           <p>{item.reason}</p>
           <p className={hint}>
-            {item.source} · {item.priority} · {item.repeat ? 'On changes' : 'Once'}
-            {item.deadline ? ' · Target ' + new Date(item.deadline * 1000).toLocaleString() : ''}
+            {item.source} · {item.priority} · {item.repeat ? t.life.onChanges : t.life.once}
+            {item.deadline ? ' · ' + t.life.targetAt(new Date(item.deadline * 1000).toLocaleString()) : ''}
           </p>
           {item.verified && (
             <p className="break-all">
@@ -225,21 +209,19 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           )}
           {item.lesson && <p className={hint}>{item.lesson}</p>}
           <details className={hint}>
-            <summary className="cursor-pointer">Plan and evidence</summary>
+            <summary className="cursor-pointer">{t.life.planAndEvidence}</summary>
             <p>{item.criteria}</p>
-            {item.after && <p>Depends on {items.find(i => i.id === item.after)?.goal}</p>}
+            {item.after && <p>{t.life.dependsOn(items.find(i => i.id === item.after)?.goal || '')}</p>}
             {item.method && (
-              <p>
-                {item.method} · {item.attempts} attempts · {item.runs} verified runs
-              </p>
+              <p>{t.life.methodStats(item.method, item.attempts || 0, item.runs)}</p>
             )}
             {item.verified && (
               <p>
                 {new Date(item.verified * 1000).toLocaleString()} · {item.memory}
               </p>
             )}
-            {item.input_hash && <p className="break-all">Input SHA-256 {item.input_hash}</p>}
-            {item.output_hash && <p className="break-all">Expected SHA-256 {item.output_hash}</p>}
+            {item.input_hash && <p className="break-all">{t.life.inputSha(item.input_hash)}</p>}
+            {item.output_hash && <p className="break-all">{t.life.expectedSha(item.output_hash)}</p>}
           </details>
           {['waiting', 'blocked'].includes(item.status) && (
             <Button
@@ -248,16 +230,16 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
               disabled={busy || !enabled}
               onClick={() => void send('retry_objective', item.id)}
             >
-              Retry
+              {t.life.retry}
             </Button>
           )}
           {['verified', 'stopped'].includes(item.status) ? (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send('dismiss_objective', item.id)}>
-              Remove from list
+              {t.life.removeFromList}
             </Button>
           ) : (
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send('stop_objective', item.id)}>
-              Stop objective
+              {t.life.stopObjective}
             </Button>
           )}
         </article>
@@ -269,7 +251,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           disabled={busy}
           onClick={() => void send(frozen ? 'learn_csv' : 'reset_csv')}
         >
-          {frozen ? 'Use verified CSV procedures' : 'Restore baseline CSV method'}
+          {frozen ? t.life.useVerifiedCsv : t.life.restoreCsvMethod}
         </Button>
       )}
     </section>

@@ -4839,7 +4839,121 @@ export interface Translations {
     disconnect: string
     gatewayConsent: string
     useModel: (provider: string, model: string) => string
-    gatewayError: string
+    gatewayError: string,
+
+    careLabels: {
+      examples: string
+      function: string
+      notes: string
+      csv: string
+      json: string
+      python: string
+    }
+    greetingMorning: string
+    greetingAfternoon: string
+    greetingEvening: string
+    todayWaiting: string
+    todayAttention: string
+    todayInProgress: string
+    todayVerified: string
+    todayFollowing: string
+    todayQuestion: string
+    focusTitle: string
+    editFocus: string
+    setFocus: string
+    focusPlaceholder: string
+    focusHelp: string
+    followFocus: string
+    removeFocus: string
+    gatewayTag: string
+    firstPriority: (label: string) => string
+    focusEmpty: string
+    earlierCheckIns: string
+    youPrefix: string
+    preparingReply: string
+    waitingReview: string
+    retryCheckIn: string
+    helpful: string
+    changeApproach: string
+    replyToPulse: string
+    replyPlaceholder: string
+    rememberPreference: string
+    reply: string
+    replyQueued: string
+    projectActivity: string
+    manageWork: string
+    chooseProject: string
+    projectActivityEmpty: string
+    showInFinder: string
+    revealError: string
+    notifyCheckIns: string
+    automaticWork: string
+    includesSubfolders: string
+    careLastCheck: (time: string, count: number) => string
+    stopAutomaticWork: string
+    careDesc: string
+    startAutomaticWork: string
+    projectAccessDesc: string
+    workOnProject: string
+    projectAccessError: string
+    homeLabel: string
+    viewActivity: string
+    statusWorking: string
+    onThisMac: string
+    resumeBackground: string
+    pauseBackground: string
+    changeFailed: string
+    homePaused: string
+    homeQuestion: string
+    showFinding: string
+    stopComputerUse: string
+    appForBackground: string
+    chooseMacApp: string
+    allowBackground: string
+    appGrantDesc: string
+    revealFailed: string
+    showVerifiedResult: string
+    objectivePreviewError: string
+    objectiveScopeError: string
+    delegatedWork: string
+    newObjective: string
+    objectiveLabel: string
+    objectivePlaceholder: string
+    inputFile: string
+    objectiveDesc: string
+    functionExampleFormat: string
+    functionExampleDesc: string
+    priorityLabel: string
+    priorityNormal: string
+    priorityHigh: string
+    targetTime: string
+    startAfter: string
+    noDependency: string
+    repeatOnChanges: string
+    objectivePlan: (path: string, source: string, when: string) => string
+    objectiveTickNote: string
+    approveAndQueue: string
+    reviewPlan: string
+    objectivesEmpty: string
+    onChanges: string
+    once: string
+    targetAt: (time: string) => string
+    planAndEvidence: string
+    dependsOn: (goal: string) => string
+    methodStats: (method: string, attempts: number, runs: number) => string
+    inputSha: (hash: string) => string
+    expectedSha: (hash: string) => string
+    removeFromList: string
+    stopObjective: string
+    useVerifiedCsv: string
+    restoreCsvMethod: string,
+    approvalUnavailable: string
+    skip: string
+    dismissActivity: string
+    dismissResult: string
+    whichProject: string
+    dismissProjectRequest: string
+    closeLife: string
   },
 
   ui: {

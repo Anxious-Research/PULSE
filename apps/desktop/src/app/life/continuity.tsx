@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpRight, Check, ChevronRight, FolderOpen, MessageCircle, Send, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useI18n } from '@/i18n'
 import type { Objective } from './objectives'
 
 export type Heartbeat = { tick?: number; fresh: boolean; status: string }
@@ -34,14 +35,6 @@ export type Message = {
   created: number
 }
 type SendAction = (action: string, id?: string, value?: string) => Promise<unknown>
-const labels: Record<string, string> = {
-  examples: 'Build Python helpers from test examples',
-  function: 'Build Python helpers from example specs',
-  notes: 'Extract open tasks from Markdown',
-  csv: 'Remove duplicate CSV rows',
-  json: 'Repair JSON trailing commas',
-  python: 'Repair missing Python colons'
-}
 const time = (value?: number) =>
   value ? new Date(value * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'
 const hint = 'text-xs leading-5 text-muted-foreground'
@@ -99,6 +92,8 @@ export function Today({
   alerts?: boolean
   local: boolean
 }) {
+  const { t } = useI18n()
+  const labels = t.life.careLabels
   const [edit, setEdit] = useState(false)
   const [text, setText] = useState('')
   const [reply, setReply] = useState('')
@@ -112,7 +107,7 @@ export function Today({
   const blocked = items.filter(i => i.status === 'blocked')
   const waiting = items.filter(i => ['queued', 'staged', 'learning', 'waiting'].includes(i.status))
   const hour = new Date().getHours()
-  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const greeting = hour < 12 ? t.life.greetingMorning : hour < 18 ? t.life.greetingAfternoon : t.life.greetingEvening
   async function submit(action: string, id = '', value = '') {
     try {
       await send(action, id, value)
@@ -132,24 +127,24 @@ export function Today({
         <div className="min-w-0">
           <div className={'flex items-center gap-2 ' + hint}>
             <span className={'size-2 rounded-full ' + (live ? 'bg-(--ui-accent)' : 'bg-current opacity-35')} />
-            {!enabled ? 'Paused' : heartbeat?.status || 'Waiting for scheduler'}{' '}
-            {heartbeat?.tick && ' · Last check ' + time(heartbeat.tick)}
+            {!enabled ? t.life.statusPaused : heartbeat?.status || t.life.statusWaiting}{' '}
+            {heartbeat?.tick && ' · ' + t.life.lastCheck(time(heartbeat.tick))}
           </div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{greeting}.</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {!enabled
-              ? 'Resume Life to keep working between conversations.'
+              ? t.life.pausedBody
               : !live
-                ? 'Waiting for the next local scheduler check.'
+                ? t.life.todayWaiting
                 : blocked.length
-                  ? 'Something needs your attention.'
+                  ? t.life.todayAttention
                   : waiting.length
-                    ? 'I have work in progress.'
+                    ? t.life.todayInProgress
                     : results.length
-                      ? 'Your verified files are ready.'
+                      ? t.life.todayVerified
                       : focus
-                        ? 'I’m following your priorities.'
-                        : 'What should I keep working on?'}
+                        ? t.life.todayFollowing
+                        : t.life.todayQuestion}
           </p>
         </div>
         <div className="hidden sm:block">
@@ -161,7 +156,7 @@ export function Today({
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold">
               <Sparkles size={16} />
-              Ongoing focus
+              {t.life.focusTitle}
             </h2>
             {!edit && (
               <Button
@@ -173,7 +168,7 @@ export function Today({
                   setEdit(true)
                 }}
               >
-                {focus ? 'Edit focus' : 'Set focus'}
+                {focus ? t.life.editFocus : t.life.setFocus}
                 <ChevronRight size={14} />
               </Button>
             )}
@@ -185,32 +180,28 @@ export function Today({
                 rows={3}
                 maxLength={500}
                 className={input}
-                aria-label="Ongoing focus"
-                placeholder="Help me launch the Mac beta. Keep track of blockers and ask me about decisions in Hinglish."
+                aria-label={t.life.focusTitle}
+                placeholder={t.life.focusPlaceholder}
                 value={text}
                 onChange={e => setText(e.target.value)}
               />
-              <p className={hint}>
-                Use my active global preferences, goals, constraints, upcoming reminders, job failures and verified
-                results with your gateway model, including filenames and a sample open task from automated notes. Check
-                in when context changes. Only approved file actions can run.
-              </p>
+              <p className={hint}>{t.life.focusHelp}</p>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={hint}>{model}</span>
                 <Button size="sm" variant="ghost" onClick={() => setEdit(false)}>
-                  Cancel
+                  {t.life.cancel}
                 </Button>
                 <Button
                   size="sm"
                   disabled={busy || !enabled || !text.trim()}
                   onClick={() => void submit('follow', model, text)}
                 >
-                  Follow this focus
+                  {t.life.followFocus}
                 </Button>
               </div>
               {focus && (
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void submit('stop_following')}>
-                  Remove focus and check-ins
+                  {t.life.removeFocus}
                 </Button>
               )}
             </div>
@@ -218,16 +209,14 @@ export function Today({
             <>
               <p className="whitespace-pre-wrap break-words text-base leading-6">{focus.text}</p>
               <p className={hint}>
-                {model} · Gateway
+                {model} · {t.life.gatewayTag}
                 {focus.priority && care?.kinds.includes(focus.priority)
-                  ? ' · First priority: ' + labels[focus.priority]
+                  ? ' · ' + t.life.firstPriority(labels[focus.priority as keyof typeof labels])
                   : ''}
               </p>
             </>
           ) : (
-            <p className={hint}>
-              Give me a goal once. I’ll check for changes, bring up decisions and use your feedback next time.
-            </p>
+            <p className={hint}>{t.life.focusEmpty}</p>
           )}
           {focus && !edit && (
             <div className="space-y-3 rounded-2xl bg-(--ui-bg-quaternary) p-4">
@@ -249,23 +238,31 @@ export function Today({
               )}
               {messages.length > 1 && (
                 <details className={hint}>
-                  <summary className="cursor-pointer">Earlier check-ins</summary>
+                  <summary className="cursor-pointer">{t.life.earlierCheckIns}</summary>
                   {messages
                     .slice(1)
                     .reverse()
                     .map(m => (
                       <div key={m.id} className="mt-3 whitespace-pre-wrap break-words">
-                        {m.reply && <p>You · {m.reply}</p>}
+                        {m.reply && (
+                          <p>
+                            {t.life.youPrefix} · {m.reply}
+                          </p>
+                        )}
                         <p>PULSE · {m.output || m.reason}</p>
                       </div>
                     ))}
                 </details>
               )}
-              {latest?.reply && <p className={'break-words ' + hint}>You · {latest.reply}</p>}
+              {latest?.reply && (
+                <p className={'break-words ' + hint}>
+                  {t.life.youPrefix} · {latest.reply}
+                </p>
+              )}
               <p className="select-text whitespace-pre-wrap break-words text-sm leading-6">
                 {latest?.output ||
                   latest?.reason ||
-                  (latest?.status === 'working' ? 'Preparing a local reply…' : 'Waiting for a local review.')}
+                  (latest?.status === 'working' ? t.life.preparingReply : t.life.waitingReview)}
               </p>
               {latest?.status === 'blocked' && (
                 <Button
@@ -274,7 +271,7 @@ export function Today({
                   disabled={busy || !enabled}
                   onClick={() => void submit('retry', latest.id)}
                 >
-                  Retry check-in
+                  {t.life.retryCheckIn}
                 </Button>
               )}
               {latest?.output && !latest.answered && (
@@ -288,7 +285,7 @@ export function Today({
                         onClick={() => void submit('useful', latest.id)}
                       >
                         <Check size={14} />
-                        Helpful
+                        {t.life.helpful}
                       </Button>
                       <Button
                         size="sm"
@@ -296,7 +293,7 @@ export function Today({
                         disabled={busy || !enabled}
                         onClick={() => void submit('missed', latest.id)}
                       >
-                        Change approach
+                        {t.life.changeApproach}
                       </Button>
                     </div>
                   )}
@@ -305,14 +302,14 @@ export function Today({
                     rows={2}
                     maxLength={500}
                     value={reply}
-                    aria-label="Reply to PULSE"
-                    placeholder="Reply or correct me…"
+                    aria-label={t.life.replyToPulse}
+                    placeholder={t.life.replyPlaceholder}
                     onChange={e => setReply(e.target.value)}
                   />
                   <div className="flex items-center justify-between gap-2">
                     <label className={'flex items-center gap-2 ' + hint}>
                       <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
-                      Remember as a preference in Brain
+                      {t.life.rememberPreference}
                     </label>
                     <Button
                       size="sm"
@@ -320,21 +317,21 @@ export function Today({
                       onClick={() => void submit(remember ? 'remember_reply' : 'focus_reply', latest.id, reply)}
                     >
                       <Send size={14} />
-                      Reply
+                      {t.life.reply}
                     </Button>
                   </div>
                 </>
               )}
-              {focus.reply && <p className={hint}>Your reply is queued.</p>}
+              {focus.reply && <p className={hint}>{t.life.replyQueued}</p>}
             </div>
           )}
         </section>
       )}
       <section className="space-y-2">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Project activity</h2>
+          <h2 className="text-sm font-semibold">{t.life.projectActivity}</h2>
           <Button size="sm" variant="ghost" onClick={() => open('Projects')}>
-            {folder ? 'Manage work' : 'Choose a project'}
+            {folder ? t.life.manageWork : t.life.chooseProject}
             <ArrowUpRight size={14} />
           </Button>
         </div>
@@ -343,7 +340,7 @@ export function Today({
             {care.reason} · {time(care.checked)}
           </p>
         )}
-        {!care && !items.length && <p className={hint}>Choose what I can handle automatically when files change.</p>}
+        {!care && !items.length && <p className={hint}>{t.life.projectActivityEmpty}</p>}
         {[...blocked, ...waiting, ...results].slice(0, 4).map(i => (
           <div key={i.id} className="flex items-center gap-3 border-t border-(--ui-stroke-tertiary) py-3">
             <span className="min-w-0 flex-1">
@@ -370,14 +367,14 @@ export function Today({
                 }}
               >
                 <FolderOpen size={14} />
-                Show in Finder
+                {t.life.showInFinder}
               </Button>
             ) : (
               <span className={hint}>{i.status}</span>
             )}
           </div>
         ))}
-        {revealError && <p className={hint}>Could not reveal this result. Check the project folder.</p>}
+        {revealError && <p className={hint}>{t.life.revealError}</p>}
       </section>
       {local && (
         <label className={'flex items-center gap-2 ' + hint}>
@@ -387,7 +384,7 @@ export function Today({
             checked={!!alerts}
             onChange={() => void submit(alerts ? 'alerts_off' : 'alerts_on')}
           />
-          Notify me about new check-ins and results while Desktop is running
+          {t.life.notifyCheckIns}
         </label>
       )}
     </div>
@@ -407,23 +404,25 @@ export function FolderCare({
   busy: boolean
   send: SendAction
 }) {
+  const { t } = useI18n()
+  const labels = t.life.careLabels
   const [choices, setChoices] = useState<string[]>([])
   return (
     <section className="space-y-3 border-t border-(--ui-stroke-tertiary) py-5">
-      <h2 className="font-semibold">Automatic work</h2>
+      <h2 className="font-semibold">{t.life.automaticWork}</h2>
       {care ? (
         <>
           <p className="text-sm">{care.reason}</p>
           <p className={hint}>
             {care.tree && (
               <>
-                {care.overview || 'Includes subfolders'}
+                {care.overview || t.life.includesSubfolders}
                 <br />
               </>
             )}
-            {care.kinds.map(k => labels[k]).join(' · ')}
+            {care.kinds.map(k => labels[k as keyof typeof labels]).join(' · ')}
             <br />
-            Last check {time(care.checked)} · {care.eligible || 0} eligible files
+            {t.life.careLastCheck(time(care.checked), care.eligible || 0)}
           </p>
           <Button
             size="sm"
@@ -431,16 +430,12 @@ export function FolderCare({
             disabled={busy}
             onClick={() => void send('stop_care').catch(() => undefined)}
           >
-            Stop automatic work
+            {t.life.stopAutomaticWork}
           </Button>
         </>
       ) : (
         <>
-          <p className={hint}>
-            Read existing and future matching files directly in this folder. Skip subfolders, hidden files and links.
-            Save new PULSE- copies when work is needed. Originals stay intact. Up to 12 automatic jobs per day and 20
-            objectives shown. Older automatic results leave this list when it fills. Files stay on disk.
-          </p>
+          <p className={hint}>{t.life.careDesc}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {Object.entries(labels)
               .filter(([k]) => !['examples', 'function'].includes(k))
@@ -464,7 +459,7 @@ export function FolderCare({
                 .catch(() => undefined)
             }
           >
-            Start automatic work
+            {t.life.startAutomaticWork}
           </Button>
         </>
       )}
