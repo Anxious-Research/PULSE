@@ -1,6 +1,6 @@
 # PULSE Visual Design Language — "Quiet Signal" v1
 
-Status: **design specification, not yet implemented**
+Status: **V0 (tokens, default theme, contrast tests) implemented; V1–V3 in progress**
 Baseline: `apps/desktop/DESIGN.md`, `src/styles.css`, `src/themes/*` @ `45f7178d`
 Companions: [02-ux.md](./02-ux.md) (IA, screens, interaction), [01-architecture.md](./01-architecture.md)
 
@@ -165,8 +165,9 @@ ratios above become unit tests, not documentation claims.
 - The existing `--ui-*` / `--dt-*` variables are kept during migration as aliases to the
   `--pv-*` layer; new component code uses `--pv-*` only. When the migration completes the
   alias layer is removed.
-- Existing presets remain selectable; the label "PULSE" becomes the new default and the
-  old default is kept as "Classic PULSE".
+- Existing presets remain selectable; "PULSE Signal" is the new default and the old
+  desktop default is kept as **"Classic PULSE (Blue)"** (named to avoid colliding with the
+  backend's gold "Classic PULSE" skin).
 
 ---
 
@@ -360,7 +361,8 @@ Files (target):
 
 Phases:
 1. **V0 — Tokens & default theme:** add semantic layer, map existing themes, set new
-   default (`PULSE Signal`), keep old default as `Classic PULSE`; no layout change yet.
+   default (`PULSE Signal`), keep old desktop default as `Classic PULSE (Blue)`; no layout
+   change yet.
    Snapshot the current app, then switch tokens; visual diffs reviewed.
 2. **V1 — Shell & components:** restyle Button, inputs, sidebar, command palette,
    menus, dialogs, cards, chips, tabs, tables, toasts per §10 via the single primitive

@@ -825,6 +825,8 @@ include = [
   "pulse_platform.*",
   "pm",
   "pm.*",
+  "pulse_kernel",
+  "pulse_kernel.*",
   "tools",
   "tools.*",
 ]

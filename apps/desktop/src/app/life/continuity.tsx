@@ -4,7 +4,15 @@ import { Button } from '@/components/ui/button'
 import type { Objective } from './objectives'
 
 export type Heartbeat = { tick?: number; fresh: boolean; status: string }
-export type Focus = { id: string; text: string; model: string; priority?: string; reply?: string; checked?: number }
+export type Focus = {
+  id: string
+  text: string
+  model: string
+  priority?: string
+  reply?: string
+  checked?: number
+  next?: number
+}
 export type Care = {
   tree?: boolean
   overview?: string

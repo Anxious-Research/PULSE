@@ -10,6 +10,8 @@
  * Add new themes in `presets.ts` — no other code changes needed.
  */
 
+import type { SignalTokenOverrides } from '@pulse/shared'
+
 export interface DesktopThemeColors {
   background: string
   foreground: string
@@ -45,6 +47,10 @@ export interface DesktopThemeColors {
   sidebarBorder?: string
   userBubble?: string
   userBubbleBorder?: string
+  /** Explicit live/automation accent (Pulse Cyan role). Derived when omitted. */
+  live?: string
+  /** Tonal fill for live status chips. Derived from `live` when omitted. */
+  liveSoft?: string
 }
 
 export interface DesktopThemeTypography {
@@ -93,6 +99,8 @@ export interface DesktopTheme {
   colors: DesktopThemeColors
   /** Hand-tuned dark palette. Skins like `pulse` ship one. */
   darkColors?: DesktopThemeColors
+  /** Explicit `--pv-*` overrides; the `pulse-signal` theme ships the full set. */
+  signal?: SignalTokenOverrides
   typography?: Partial<DesktopThemeTypography>
   /** Light-variant terminal ANSI palette (also the fallback for dark). */
   terminal?: DesktopTerminalPalette

@@ -1,6 +1,6 @@
 # PULSE Target Architecture — Redesign v2 (Full-Repo)
 
-Status: **design specification, not yet implemented**
+Status: **design specification; Phase 0 landed, Phase 1 API spine implemented (see README)**
 Baseline audited: `main` @ `45f7178d` (2026-12-19)
 Companions: [README.md](./README.md) · [02-ux.md](./02-ux.md) (IA, screens, interaction) · [03-visual-language.md](./03-visual-language.md) (new visual language)
 

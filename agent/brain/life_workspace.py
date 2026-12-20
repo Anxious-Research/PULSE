@@ -18,24 +18,22 @@ SKIP = {"venv", "node_modules", "dist", "build", "vendor", "target", "__pycache_
 
 
 def arrive():
-    """First local Desktop session starts reviews. Never restart a paused profile."""
+    """Note that the local Desktop opened Life. Never enables Life by itself.
+
+    Life stays off on a fresh profile until the user explicitly confirms setup
+    (``enable``). An already-enabled profile still receives the legacy
+    ``proactive`` backfill, and a paused profile is never resumed here.
+    """
     from agent.estop import is_engaged
     if is_engaged():
-        return {"ok": True}
-    root = work.directory()
-    flag = root / "enabled"
-    if not flag.exists() and not (root / "work.json").exists():
-        with work.edit() as state:
-            if not (root / "work.json").exists() and not is_engaged():
-                flag.touch(mode=0o600)
-                state["proactive"] = True
-                work.log(state, "PULSE started on this Mac", int(time.time()))
-    elif flag.exists() and "proactive" not in work.read():
+        return {"ok": True, "enabled": False}
+    flag = work.directory() / "enabled"
+    if flag.exists() and "proactive" not in work.read():
         with work.edit() as state:
             # Respect a legacy Stop watching decision during the first update.
             stopped = any(e.get("text") == "Proactive triage stopped" for e in state["log"])
             state.setdefault("proactive", not stopped)
-    return {"ok": True}
+    return {"ok": True, "enabled": flag.exists()}
 
 
 def connect(path):

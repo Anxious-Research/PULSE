@@ -128,8 +128,8 @@ export const githubTheme: DesktopTheme = {
  */
 export const pulseTheme: DesktopTheme = {
   name: 'pulse',
-  label: 'PULSE',
-  description: 'GitHub chrome, PULSE blue accent',
+  label: 'Classic PULSE (Blue)',
+  description: 'Classic GitHub chrome with PULSE blue accent',
   ...THEME_PRESET_PALETTES.pulse,
   typography: {
     fontSans: SYSTEM_SANS,
@@ -395,7 +395,23 @@ export const slateTheme: DesktopTheme = {
   }
 }
 
+/**
+ * PULSE Signal — the Quiet Signal default ("Paper" light / "Ink" dark).
+ * Emits the full `--pv-*` semantic layer from the shared palette table.
+ */
+export const pulseSignalTheme: DesktopTheme = {
+  name: 'pulse-signal',
+  label: 'PULSE Signal',
+  description: 'Quiet Signal — warm Paper light, cool Ink dark',
+  ...THEME_PRESET_PALETTES['pulse-signal'],
+  typography: {
+    fontSans: SYSTEM_SANS,
+    fontMono: SYSTEM_MONO
+  }
+}
+
 export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
+  'pulse-signal': pulseSignalTheme,
   pulse: pulseTheme,
   github: githubTheme,
   catppuccin: catppuccinTheme,
@@ -412,4 +428,4 @@ export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
 export const BUILTIN_THEME_LIST = Object.values(BUILTIN_THEMES)
 
 /** Skin used when nothing is persisted or the persisted name is retired. */
-export const DEFAULT_SKIN_NAME = 'pulse'
+export const DEFAULT_SKIN_NAME = 'pulse-signal'

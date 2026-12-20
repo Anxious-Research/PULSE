@@ -138,6 +138,14 @@ export {
   SLASH_COMMAND_RE
 } from './slash'
 export {
+  isDarkPalette,
+  PULSE_SIGNAL_TOKENS,
+  resolveSignalTokens,
+  type SignalTokenOverrides,
+  type SignalTokens,
+  signalTokenCssVars
+} from './signal-tokens'
+export {
   THEME_PRESET_PALETTES,
   type ThemePresetColors,
   type ThemePresetName,

@@ -1,0 +1,110 @@
+/* Quiet Signal token layer (docs/redesign/03-visual-language.md §3–§9).
+ *
+ * `--pv-*` color roles are emitted inline by the theme engine
+ * (apps/desktop/src/themes/context.tsx) for every active theme; the :root /
+ * .dark values below are boot fallbacks for "PULSE Signal" (Paper / Ink).
+ * Static shape, space, elevation and motion tokens live here once.
+ */
+
+:root {
+  /* Color fallbacks — PULSE Signal / Paper */
+  --pv-canvas: #f7f6f3;
+  --pv-surface: #ffffff;
+  --pv-surface-subtle: #f0eee9;
+  --pv-surface-raised: #ffffff;
+  --pv-ink: #1b1d21;
+  --pv-ink-2: #4a4f5a;
+  --pv-ink-3: #5e6573;
+  --pv-hairline: #e4e1da;
+  --pv-border-strong: #7d8494;
+  --pv-signal: #3b53d9;
+  --pv-signal-hover: #2f45c0;
+  --pv-signal-soft: #eceefc;
+  --pv-pulse: #0b6e82;
+  --pv-pulse-soft: #e3f3f6;
+  --pv-success: #16703f;
+  --pv-warning: #9a5b00;
+  --pv-danger: #c0362c;
+
+  /* Space scale (4px base) */
+  --pv-space-0: 0px;
+  --pv-space-1: 2px;
+  --pv-space-2: 4px;
+  --pv-space-3: 8px;
+  --pv-space-4: 12px;
+  --pv-space-5: 16px;
+  --pv-space-6: 20px;
+  --pv-space-7: 24px;
+  --pv-space-8: 32px;
+  --pv-space-9: 40px;
+  --pv-space-10: 48px;
+  --pv-space-11: 64px;
+
+  /* Shape */
+  --pv-radius-xs: 3px;
+  --pv-radius-sm: 6px;
+  --pv-radius-md: 10px;
+  --pv-radius-lg: 14px;
+  --pv-radius-full: 9999px;
+  --pv-density: 1;
+  --pv-row-h: 36px;
+  --pv-control-h-sm: 28px;
+  --pv-control-h-md: 32px;
+  --pv-control-h-lg: 36px;
+
+  /* Elevation (light) */
+  --pv-elev-0: none;
+  --pv-elev-1: 0 1px 2px rgb(20 20 30 / 0.06);
+  --pv-elev-2: 0 8px 24px -8px rgb(20 20 30 / 0.18), 0 1px 0 rgb(255 255 255 / 0.6) inset;
+  --pv-elev-3: 0 24px 64px -16px rgb(20 20 30 / 0.28);
+  --pv-scrim: rgb(27 29 33 / 0.32);
+
+  /* Motion */
+  --pv-motion-instant: 0ms;
+  --pv-motion-fast: 120ms;
+  --pv-motion-base: 180ms;
+  --pv-motion-slow: 280ms;
+  --pv-motion-exit: 140ms;
+  --pv-motion-ambient: 3.2s;
+  --pv-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --pv-ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Focus ring */
+  --pv-focus-ring: 0 0 0 2px var(--pv-canvas), 0 0 0 4px var(--pv-signal);
+}
+
+.dark {
+  /* Color fallbacks — PULSE Signal / Ink */
+  --pv-canvas: #0a0b0f;
+  --pv-surface: #11131a;
+  --pv-surface-subtle: #161923;
+  --pv-surface-raised: #1c202c;
+  --pv-ink: #f3f5fa;
+  --pv-ink-2: #b7becd;
+  --pv-ink-3: #8a93a6;
+  --pv-hairline: #232836;
+  --pv-border-strong: #5f687c;
+  --pv-signal: #8fa5ff;
+  --pv-signal-hover: #a9baff;
+  --pv-signal-soft: #1a2140;
+  --pv-pulse: #43cde3;
+  --pv-pulse-soft: #0f2a31;
+  --pv-success: #43c383;
+  --pv-warning: #f0b04a;
+  --pv-danger: #ff6b6b;
+
+  --pv-elev-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --pv-elev-2: 0 12px 32px -8px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.04) inset;
+  --pv-elev-3: 0 28px 72px -16px rgb(0 0 0 / 0.75);
+  --pv-scrim: rgb(0 0 0 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --pv-motion-fast: 0ms;
+    --pv-motion-base: 0ms;
+    --pv-motion-slow: 0ms;
+    --pv-motion-exit: 0ms;
+    --pv-motion-ambient: 0ms;
+  }
+}

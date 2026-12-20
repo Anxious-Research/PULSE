@@ -4708,6 +4708,140 @@ export interface Translations {
     openLogs: string
   }
 
+  life: {
+    title: string
+    loading: string
+    backendMismatch: string
+    retry: string
+    refresh: string
+    pause: string
+    resume: string
+    emergencyStop: string
+    confirmEmergencyStop: string
+    liftEmergencyStop: string
+    cancel: string
+    tabs: {
+      overview: string
+      projects: string
+      automations: string
+      approvals: string
+      history: string
+    }
+    statusPaused: string
+    statusStopped: string
+    statusWaiting: string
+    lastCheck: (time: string) => string
+    modelRoute: (route: string) => string
+    modelSameAsChat: string
+    callsToday: (count: number) => string
+    gatewayHealthy: string
+    gatewayMissing: string
+    setupTitle: string
+    setupBody: string
+    setUp: string
+    pausedTitle: string
+    pausedBody: string
+    stoppedTitle: string
+    stoppedBody: string
+    statusRibbon: string
+    attention: string
+    attentionEmpty: string
+    approval: string
+    approvalExpires: (time: string) => string
+    singleUse: string
+    allowOnce: string
+    deny: string
+    blocked: string
+    draftReady: string
+    open: string
+    review: string
+    doingNow: string
+    doingEmpty: string
+    focus: string
+    nextCheck: (time: string) => string
+    project: string
+    watching: string
+    watch: string
+    untilStopped: string
+    appGoal: string
+    recentActivity: string
+    openBrain: string
+    viewAllHistory: string
+    historyEmpty: string
+    drafts: string
+    allDrafts: string
+    backToOverview: string
+    newBrief: string
+    closeEditor: string
+    queueUsed: (count: number, max: number) => string
+    noDrafts: string
+    draftUnverified: string
+    draftRatingHint: string
+    useful: string
+    needsWork: string
+    remove: string
+    confirmRemoval: string
+    leaveBrief: string
+    briefPlaceholder: string
+    queueDraft: string
+    resumeFirst: string
+    gatewayDetected: string
+    gatewayUnconfirmed: string
+    draftsOnly: string
+    changeError: string
+    projectFolder: string
+    lastCheckedActive: (time: string) => string
+    lastCheckedPaused: (time: string) => string
+    stopForget: string
+    chooseFolderDesc: string
+    folderPickerError: string
+    chooseFolder: string
+    useFolder: string
+    useWithChecks: string
+    localOnly: string
+    commitments: string
+    commitmentsEmpty: string
+    markDone: string
+    removeReminderConfirm: string
+    confirm: string
+    back: string
+    projectsScheduled: string
+    manageScheduled: string
+    noJobs: string
+    jobInactive: string
+    jobLastNext: (last: string, next: string) => string
+    automationsBackground: string
+    reviewsNote: (gateway: string, last: string) => string
+    watchBlockers: string
+    watchDesc: (model: string) => string
+    watchActiveStopped: string
+    watchActiveUntil: (time: string) => string
+    stopWatching: string
+    watch24h: string
+    watchUntilStopped: string
+    memoryRecovery: (brain: string) => string
+    memoryRecoveryDesc: (pending: number, uncertain: number) => string
+    disableRecovery: string
+    enableRecovery: string
+    localData: string
+    localDataDesc: string
+    clearDrafts: string
+    confirmClear: string
+    automationsScheduled: string
+    automationsEmpty: string
+    approvalsEmpty: string
+    approvalsRecent: string
+    approvalsNone: string
+    historyTitle: string
+    historyFailedDue: (failed: number, due: number) => string
+    historyOpenScheduled: (open: number, scheduled: number) => string
+    routeLabel: (route: string) => string
+    disconnect: string
+    gatewayConsent: string
+    useModel: (provider: string, model: string) => string
+    gatewayError: string
+  },
+
   ui: {
     search: {
       clear: string

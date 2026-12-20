@@ -96,7 +96,7 @@ export function ingestBackendSkin(skin: PULSESkin | undefined | null, { apply }:
   // skin ("Classic PULSE — gold and kawaii") is *not* a desktop built-in, so
   // we register the converted palette under `default` and let it appear in the
   // Appearance grid / `/skin list` (#76579). Desktop's own boot default remains
-  // `pulse` via DEFAULT_SKIN_NAME; selecting `default` paints the classic gold.
+  // `pulse-signal` via DEFAULT_SKIN_NAME; selecting `default` paints the classic gold.
   if (!BUILTIN_THEMES[name]) {
     const theme = skinToDesktopTheme(skin as PULSESkin)
 

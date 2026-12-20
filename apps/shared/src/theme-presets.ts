@@ -11,6 +11,8 @@
  * than hand-editing hexes. `pulse-alt` is first-party — do not re-derive it.
  */
 
+import { PULSE_SIGNAL_TOKENS, type SignalTokenOverrides } from './signal-tokens'
+
 /** Tailwind-style colour slots a preset carries (light palette, or the only palette). */
 export interface ThemePresetColors {
   background: string
@@ -47,6 +49,10 @@ export interface ThemePresetColors {
   sidebarBorder?: string
   userBubble?: string
   userBubbleBorder?: string
+  /** Explicit live/automation accent (Pulse Cyan role). Derived when omitted. */
+  live?: string
+  /** Tonal fill for live status chips. Derived from `live` when omitted. */
+  liveSoft?: string
 }
 
 export interface ThemePresetPalette {
@@ -54,6 +60,8 @@ export interface ThemePresetPalette {
   colors: ThemePresetColors
   /** Hand-tuned dark palette. Skins like `pulse` ship one. */
   darkColors?: ThemePresetColors
+  /** Explicit `--pv-*` overrides (the `pulse-signal` theme ships the full set). */
+  signal?: SignalTokenOverrides
 }
 
 const PULSE_ALT_BLUE = '#0053FD'
@@ -179,6 +187,69 @@ export const THEME_PRESET_PALETTES = {
       userBubble: '#07162c',
       userBubbleBorder: '#30363d'
     }
+  },
+  'pulse-signal': {
+    colors: {
+      background: '#F7F6F3',
+      foreground: '#1B1D21',
+      card: '#FFFFFF',
+      cardForeground: '#1B1D21',
+      muted: '#F0EEE9',
+      mutedForeground: '#5E6573',
+      popover: '#FFFFFF',
+      popoverForeground: '#1B1D21',
+      primary: '#3B53D9',
+      primaryForeground: '#FFFFFF',
+      secondary: '#ECEEFC',
+      secondaryForeground: '#1B1D21',
+      accent: '#ECEEFC',
+      accentForeground: '#2F45C0',
+      border: '#E4E1DA',
+      input: '#FFFFFF',
+      ring: '#3B53D9',
+      midground: '#3B53D9',
+      midgroundForeground: '#FFFFFF',
+      composerRing: '#3B53D9',
+      destructive: '#C0362C',
+      destructiveForeground: '#FFFFFF',
+      sidebarBackground: '#F0EEE9',
+      sidebarBorder: '#E4E1DA',
+      userBubble: '#ECEEFC',
+      userBubbleBorder: '#E4E1DA',
+      live: '#0B6E82',
+      liveSoft: '#E3F3F6'
+    },
+    darkColors: {
+      background: '#0A0B0F',
+      foreground: '#F3F5FA',
+      card: '#11131A',
+      cardForeground: '#F3F5FA',
+      muted: '#161923',
+      mutedForeground: '#8A93A6',
+      popover: '#1C202C',
+      popoverForeground: '#F3F5FA',
+      primary: '#8FA5FF',
+      primaryForeground: '#0A0B0F',
+      secondary: '#1A2140',
+      secondaryForeground: '#F3F5FA',
+      accent: '#1A2140',
+      accentForeground: '#A9BAFF',
+      border: '#232836',
+      input: '#11131A',
+      ring: '#8FA5FF',
+      midground: '#8FA5FF',
+      midgroundForeground: '#0A0B0F',
+      composerRing: '#8FA5FF',
+      destructive: '#FF6B6B',
+      destructiveForeground: '#0A0B0F',
+      sidebarBackground: '#11131A',
+      sidebarBorder: '#232836',
+      userBubble: '#1A2140',
+      userBubbleBorder: '#232836',
+      live: '#43CDE3',
+      liveSoft: '#0F2A31'
+    },
+    signal: PULSE_SIGNAL_TOKENS
   },
   catppuccin: {
     colors: {

@@ -105,7 +105,7 @@ def snapshot():
         home["apps"] = APPS
     first_visit = not (_paths()[0].parent / "work.json").exists()
     return dict(work=work, home=home, notice=notice(work), first_visit=first_visit, heartbeat=heartbeat, encoding=health(), brain=state, enabled=_paths()[0].exists(), checked=log.get("checked"),
-                history=log.get("history", []), jobs=jobs, intentions=intentions,
+                history=log.get("history", []), jobs=jobs, intentions=intentions, estop=is_engaged(),
                 gateway=bool(owns_cron_tick_for() or live_gateway_ticking()),
                 facts=facts, projects=[p["title"] for p in model.projects] if model else [],
                 procedures=procedures, summary=_summary(jobs, intentions))
@@ -131,6 +131,13 @@ def change(action, node_id="", value=""):
     if action == "conversation":
         from .life_workspace import conversation
         return conversation(value)
+    if action == "emergency_stop":
+        from agent.estop import engage
+        engage("Stopped from Life")
+        return {"ok": True, "estop": True}
+    if action == "clear_emergency_stop":
+        from agent.estop import disengage
+        return {"ok": True, "estop": not disengage()}
     if action in ("arrive", "workspace"):
         from .life_workspace import arrive, connect
         return arrive() if action == "arrive" else connect(node_id)

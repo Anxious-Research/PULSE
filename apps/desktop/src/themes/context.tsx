@@ -9,6 +9,7 @@
  * The two are persisted independently. Shift+X toggles light/dark.
  */
 
+import { resolveSignalTokens, signalTokenCssVars } from '@pulse/shared'
 import { useStore } from '@nanostores/react'
 import { ensureContrast, mix, parseColor } from '@pulse/shared/color'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
@@ -301,7 +302,16 @@ function applyTheme(theme: DesktopTheme, mode: 'light' | 'dark', chatFontFamily 
     '--noise-opacity-mul': isDark ? 'calc(0.04 / 0.21)' : 'calc(0.34 / 0.21)'
   }
 
-  for (const [k, v] of Object.entries({ ...seeds, ...mixesFor(isDark), ...palette })) {
+  // Quiet Signal semantic layer (`--pv-*`): the new default theme emits the exact
+  // Paper/Ink palette; every other theme maps its roles so no surface loses a token.
+  const signal = resolveSignalTokens(c, isDark, theme.signal)
+  const pvTokens: Record<string, string> = {
+    ...signalTokenCssVars(signal),
+    '--pv-font-sans': resolveChatFontFamily(chatFontFamily, typo.fontSans),
+    '--pv-font-mono': typo.fontMono
+  }
+
+  for (const [k, v] of Object.entries({ ...seeds, ...mixesFor(isDark), ...palette, ...pvTokens })) {
     root.style.setProperty(k, v)
   }
 

@@ -8,7 +8,6 @@ import { useTheme } from './context'
 const ALIASES: Record<string, string> = {
   ares: 'ember',
   gold: 'default',
-  pulse: 'default',
   'pulse-light': 'pulse'
 }
 

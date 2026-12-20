@@ -69,8 +69,8 @@ describe('ThemeProvider ← backend skin sync', () => {
     act(() => ingestBackendSkin(classicDefault, { apply: false }))
 
     expect(latest).not.toBeNull()
-    // Boot default remains pulse until the user (or Appearance) selects classic.
-    expect(DEFAULT_SKIN_NAME).toBe('pulse')
+    // Boot default is PULSE Signal until the user (or Appearance) selects classic.
+    expect(DEFAULT_SKIN_NAME).toBe('pulse-signal')
 
     act(() => {
       latest!.setTheme('default')

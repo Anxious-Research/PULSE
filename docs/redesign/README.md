@@ -1,13 +1,14 @@
 # PULSE Redesign Package v2 — Full-Repo Architecture, UX & Visual Language
 
 Baseline: `main` @ `45f7178d`
-Status: **design complete for review; implementation not started**
+Status: **Phase 0 landed; Phase 1 API spine, Quiet Signal V0 tokens, and UX-1 Life IA slice implemented on `redesign/architecture-ux-v1`; remaining phases in progress**
 
 | Document | What it defines |
 |---|---|
 | [01-architecture.md](./01-architecture.md) | **Full-repo** target architecture: kernel/domains/adapters, Pulse API v1, state & events, Model Gateway, Policy & Consent, Automation Runtime, Capability Platform, Turn Engine, Life domain, extension platform, channels, security, verification, full migration roadmap |
 | [02-ux.md](./02-ux.md) | Functional UI/UX: vocabulary, information architecture, layout modes, screen-by-screen specs, state rules, accessibility/i18n/perf, acceptance tests U1–U12 |
 | [03-visual-language.md](./03-visual-language.md) | New visual design language **"Quiet Signal"**: palette + contrast checks, typography, space/shape/elevation, iconography, motion, data-viz, component visual contracts, rollout |
+| [04-chatgpt-dot-parity.md](./04-chatgpt-dot-parity.md) | Observed ChatGPT desktop + `dot` (Orbit) parity blueprint: what was inspected, which UX/architecture patterns PULSE adopts, and deliberate differences |
 
 ## What changed from v1
 
@@ -33,8 +34,12 @@ v1 are unchanged in 02-ux.md; they now sit on top of the v2 architecture and Qui
 
 ## What this is (and is not)
 
-- **Design specification.** No source file was modified, nothing was pushed. The package
-  defines the target and the phases; every phase still has to be built and verified.
+- **Design specification + phased implementation.** The docs define the target and the
+  phases. Phase 0 (characterization tests, Workspace/Focused layout, canonical labels) is
+  committed; the Pulse API v1 kernel spine, generated TS contract, Quiet Signal V0 tokens
+  and default theme, and the Life IA slice (Overview ribbon + attention queue, URL tabs,
+  explicit opt-in, Approvals/History) are implemented and tested. Later phases remain to
+  be built.
 - **Bold target, disciplined delivery.** Not a big-bang rewrite: each phase is shippable,
   reversible and independently verifiable, and PULSE's hard invariants (prompt-cache
   stability, narrow core waist, session-scoped surface capability, explicit profile scope,
@@ -106,9 +111,10 @@ v1 are unchanged in 02-ux.md; they now sit on top of the v2 architecture and Qui
    the Brain canvas, and a visual spec for every component (button, input, tabs, sidebar
    row, card, status ribbon, approval card, table, toast, dialog, command palette, …).
 5. **Compatibility & rollout** — semantics (`--pv-*`) bridge existing themes and VS Code
-   imports; new default "PULSE Signal", old default kept as "Classic PULSE"; phases
-   V0 tokens → V1 shell/components → V2 product surfaces → V3 cleanup with screenshot
-   approval, contrast tests and a raw-colour lint.
+   imports; new default "PULSE Signal", old desktop default kept as "Classic PULSE (Blue)"
+   (the backend's gold "Classic PULSE" skin is unchanged); phases V0 tokens → V1
+   shell/components → V2 product surfaces → V3 cleanup with screenshot approval, contrast
+   tests and a raw-colour lint.
 
 ## Migration order (architecture doc §6)
 
@@ -117,6 +123,16 @@ Phase 0 safety net & truth → 1 API spine → 2 store & events → 3 capability
 8 extension platform & channels → 9 surfaces (UX + visual language) → 10 legacy removal.
 Each phase has explicit exit criteria; Phase 0 fixes the stale doc/e2e/UI truth issues and
 adds characterization tests for the five audited commits *before* any structural move.
+
+## Implementation status (this branch)
+
+| Slice | State | Evidence |
+|---|---|---|
+| Phase 0 — characterization tests, Workspace/Focused, canonical nav labels, truthful docs | committed (`eed367b2`) | Life pytest 119 passed at commit; targeted Vitest suites + `tsc --noEmit` green |
+| Phase 1 — `pulse_kernel` spine (errors, ProfileContext, EventBus, PolicyEngine, MethodRegistry, FastAPI transport), `pulse_api` dashboard mount, generated TS client | implemented | `scripts/run_tests.sh tests/test_pulse_kernel.py tests/test_pulse_kernel_policy.py` → 23 passed; contract parity via `scripts/gen_api_contracts.py --check` |
+| Quiet Signal V0 — `--pv-*` tokens, `pulse-signal` default preset (Paper/Ink), role mapping for existing themes, contrast tests | implemented | `npx vitest run src/lib/contrast.test.ts src/themes` → 162 passed |
+| UX-1 Life IA — URL tabs (overview/projects/automations/approvals/history), status ribbon, attention queue, emergency stop, explicit first-run opt-in, localized copy (en/fr/de/es) | implemented | `tests/test_brain_life_first_run.py` (4) + `test_brain_life.py` (19) passed; i18n catalog + keys tests 22 passed |
+| UX-2…UX-4, V1–V3, Architecture Phases 2–10 | planned | see phase tables in 01/02/03 |
 
 ## Audit traceability
 
