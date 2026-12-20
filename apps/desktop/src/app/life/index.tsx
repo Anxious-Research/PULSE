@@ -450,7 +450,7 @@ function LifeView() {
                 <h3 className="break-words font-medium">{i.text}</h3>
                 {i.output && (
                   <div className="space-y-3 rounded-xl border border-current/10 p-4">
-                    <p className={hint}>Local draft · Not independently verified</p>
+                    <p className={hint}>Draft · Not independently verified</p>
                     <div className="select-text break-words leading-6">
                       {i.output.replace(/\*\*([^*]+)\*\*/g, '$1')}
                     </div>
@@ -647,11 +647,11 @@ function LifeView() {
           <>
             <section className={box}>
               <Button variant="outline" size="sm" onClick={() => navigate(STARMAP_ROUTE)}>
-                Open memory graph <ArrowUpRight size={13} />
+                Open Brain <ArrowUpRight size={13} />
               </Button>
             </section>
             <section className={box}>
-              <h2>What I’ve learned about you</h2>
+              <h2>Facts &amp; corrections</h2>
               {!data.facts.length && <p className={hint}>No active user facts returned.</p>}
               {data.facts.map(f => (
                 <div className={row} key={f.id}>

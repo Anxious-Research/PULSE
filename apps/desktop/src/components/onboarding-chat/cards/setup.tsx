@@ -232,15 +232,13 @@ export function LayoutCard({ locked }: CardProps) {
     $chatLayoutPicked.set(true)
     setOnboardingAnswers({ layout: id })
 
-    const layout = LAYOUTS.find(candidate => candidate.id === id)
-
     const preset = registry.getArea('layouts').find(contribution => contribution.id === id)
 
     if (!preset?.data) {
       return
     }
 
-    assembleChatOnboarding(preset.id, preset.data as LayoutNode, layout?.mode)
+    assembleChatOnboarding(preset.id, preset.data as LayoutNode)
   }
 
   return (

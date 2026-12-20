@@ -3,7 +3,6 @@ import { afterEach, expect, it } from 'vitest'
 
 import { I18nProvider, TRANSLATIONS, useI18n } from '@/i18n'
 import type { I18nContextValue } from '@/i18n'
-import { $interfaceMode } from '@/store/interface-mode'
 import {
   $sidebarListGroupIds,
   $sidebarOrdering,
@@ -29,7 +28,6 @@ afterEach(() => {
 })
 
 it('translates the live filter menu while preserving selected values and the current grouping order', async () => {
-  $interfaceMode.set('advanced')
   setSidebarGrouping('date')
   setSidebarOrdering('manual')
   $sidebarListGroupIds.set(['today'])

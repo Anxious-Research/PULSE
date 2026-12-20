@@ -3,9 +3,10 @@
  * are a miniature render of each preset's layout tree; clicking a card
  * applies it, and "Save current arrangement" captures the live tree as a
  * user preset. The "New grid layout" button opens the zone editor. Above the
- * templates sits the interface mode — Simple / Advanced — because mode and
+ * templates sits the layout mode — Workspace / Focused — because mode and
  * arrangement are the two axes of "what does this window look like", and
- * this palette is where the user comes to answer that.
+ * this palette is where the user comes to answer that. Every arrangement is
+ * available in both modes.
  */
 
 import { useStore } from '@nanostores/react'
@@ -19,13 +20,7 @@ import type { Contribution } from '@/contrib/types'
 import { useI18n } from '@/i18n'
 import { selectableCardClass } from '@/lib/selectable-card'
 import { cn } from '@/lib/utils'
-import {
-  $interfaceMode,
-  INTERFACE_MODES,
-  type InterfaceMode,
-  setInterfaceMode,
-  shownInMode
-} from '@/store/interface-mode'
+import { $layoutMode, LAYOUT_MODES, type LayoutMode, setLayoutMode } from '@/store/layout-mode'
 
 import type { LayoutNode } from '../model'
 import { isLayoutNode } from '../model'
@@ -34,7 +29,6 @@ import {
   deleteUserPreset,
   isUserPreset,
   layoutPresetResting,
-  layoutPresetTier,
   LAYOUTS_AREA,
   saveCurrentLayoutAs
 } from '../presets'
@@ -134,11 +128,11 @@ function PresetCard({ preset }: { preset: Contribution }) {
 // No thumbnail on purpose: the grey-block miniature is the templates' language
 // for ARRANGEMENT, and a mode is not an arrangement — it is what rests on top
 // of whichever one is picked. Words carry it; the card chrome ties the rows.
-function ModeCard({ mode }: { mode: InterfaceMode }) {
+function ModeCard({ mode }: { mode: LayoutMode }) {
   const { t } = useI18n()
-  const current = useStore($interfaceMode)
+  const current = useStore($layoutMode)
   const active = mode === current
-  const copy = t.interfaceMode[mode]
+  const copy = t.layoutMode[mode]
 
   return (
     <button
@@ -147,7 +141,7 @@ function ModeCard({ mode }: { mode: InterfaceMode }) {
         selectableCardClass({ active, prominent: true }),
         'flex w-full flex-col gap-0.5 px-2.5 py-2 text-left'
       )}
-      onClick={() => setInterfaceMode(mode)}
+      onClick={() => setLayoutMode(mode)}
       type="button"
     >
       <span className={cn('text-[0.68rem] font-medium', active ? 'text-foreground' : 'text-muted-foreground/80')}>
@@ -161,16 +155,10 @@ function ModeCard({ mode }: { mode: InterfaceMode }) {
 export function LayoutPicker() {
   const { t } = useI18n()
   const presets = useContributions(LAYOUTS_AREA)
-  const mode = useStore($interfaceMode)
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
 
-  // Simple is always the Basic arrangement — its shelf is the two sidebar
-  // sides (layout-presets.ts) and nothing to arrange or save. The decks and
-  // saved layouts are Advanced.
-  const shown = shownInMode(mode)
-  const arranges = shown({ tier: 'advanced' })
-  const layouts = presets.filter(p => isLayoutNode(p.data) && shown({ tier: layoutPresetTier(p.id) }))
+  const layouts = presets.filter(p => isLayoutNode(p.data))
   const templates = layouts.filter(p => !isUserPreset(p.id))
   const custom = layouts.filter(p => isUserPreset(p.id))
 
@@ -187,13 +175,13 @@ export function LayoutPicker() {
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2">
-        <PickerSectionLabel>{t.interfaceMode.title}</PickerSectionLabel>
+        <PickerSectionLabel>{t.layoutMode.title}</PickerSectionLabel>
         <div className="grid grid-cols-2 gap-2">
-          {INTERFACE_MODES.map(mode => (
+          {LAYOUT_MODES.map(mode => (
             <ModeCard key={mode} mode={mode} />
           ))}
         </div>
-        <p className="text-[0.62rem] text-(--ui-text-quaternary)">{t.interfaceMode.hint}</p>
+        <p className="text-[0.62rem] text-(--ui-text-quaternary)">{t.layoutMode.hint}</p>
       </section>
 
       <section className="flex flex-col gap-2">
@@ -205,67 +193,62 @@ export function LayoutPicker() {
         </div>
       </section>
 
-      {/* Arranging and saving are Advanced: Simple is always Basic. */}
-      {arranges && (
-        <>
-          <section className="flex flex-col gap-2">
-            <PickerSectionLabel>{t.zones.custom}</PickerSectionLabel>
-            {custom.length > 0 && (
-              <div className="grid grid-cols-4 gap-2">
-                {custom.map(preset => (
-                  <PresetCard key={`${preset.source ?? 'core'}:${preset.id}`} preset={preset} />
-                ))}
-              </div>
-            )}
-            <Button
-              className="w-full border border-dashed border-(--ui-stroke-secondary) text-muted-foreground hover:border-(--ui-stroke-primary) hover:text-foreground"
-              onClick={() => $zoneEditorOpen.set(true)}
-              size="sm"
-              variant="ghost"
-            >
-              <Codicon name="add" size="0.875rem" />
-              {t.zones.newGridLayout}
-            </Button>
-          </section>
+      <section className="flex flex-col gap-2">
+        <PickerSectionLabel>{t.zones.custom}</PickerSectionLabel>
+        {custom.length > 0 && (
+          <div className="grid grid-cols-4 gap-2">
+            {custom.map(preset => (
+              <PresetCard key={`${preset.source ?? 'core'}:${preset.id}`} preset={preset} />
+            ))}
+          </div>
+        )}
+        <Button
+          className="w-full border border-dashed border-(--ui-stroke-secondary) text-muted-foreground hover:border-(--ui-stroke-primary) hover:text-foreground"
+          onClick={() => $zoneEditorOpen.set(true)}
+          size="sm"
+          variant="ghost"
+        >
+          <Codicon name="add" size="0.875rem" />
+          {t.zones.newGridLayout}
+        </Button>
+      </section>
 
-          {/* Save-current lives behind a reveal so the raw input doesn't clash
+      {/* Save-current lives behind a reveal so the raw input doesn't clash
           with the card grid until it's actually needed. */}
-          {saving ? (
-            <form
-              className="flex items-center gap-1.5"
-              onSubmit={e => {
-                e.preventDefault()
-                commitSave()
-              }}
-            >
-              <Input
-                autoFocus
-                className="flex-1"
-                onChange={e => setName(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Escape') {
-                    setSaving(false)
-                    setName('')
-                  }
-                }}
-                placeholder={t.zones.nameLayoutPlaceholder}
-                size="sm"
-                value={name}
-              />
-              <Button disabled={!name.trim()} size="sm" type="submit" variant="outline">
-                {t.common.save}
-              </Button>
-              <Button onClick={() => setSaving(false)} size="sm" variant="ghost">
-                {t.common.cancel}
-              </Button>
-            </form>
-          ) : (
-            <Button className="self-start" onClick={() => setSaving(true)} size="inline" variant="text">
-              <Codicon name="save" size="0.8125rem" />
-              {t.zones.saveCurrentAs}
-            </Button>
-          )}
-        </>
+      {saving ? (
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={e => {
+            e.preventDefault()
+            commitSave()
+          }}
+        >
+          <Input
+            autoFocus
+            className="flex-1"
+            onChange={e => setName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Escape') {
+                setSaving(false)
+                setName('')
+              }
+            }}
+            placeholder={t.zones.nameLayoutPlaceholder}
+            size="sm"
+            value={name}
+          />
+          <Button disabled={!name.trim()} size="sm" type="submit" variant="outline">
+            {t.common.save}
+          </Button>
+          <Button onClick={() => setSaving(false)} size="sm" variant="ghost">
+            {t.common.cancel}
+          </Button>
+        </form>
+      ) : (
+        <Button className="self-start" onClick={() => setSaving(true)} size="inline" variant="text">
+          <Codicon name="save" size="0.8125rem" />
+          {t.zones.saveCurrentAs}
+        </Button>
       )}
     </div>
   )

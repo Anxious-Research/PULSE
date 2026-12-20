@@ -2,7 +2,7 @@ import { computed, type ReadableAtom } from 'nanostores'
 
 import { LAYOUT_KEYS } from '@/lib/layout-persistence'
 import { Codecs } from '@/lib/persisted'
-import { modeLayout } from '@/store/interface-mode'
+import { layoutPersistence } from '@/store/layout-mode'
 
 export interface PaneStateSnapshot {
   open: boolean
@@ -38,7 +38,7 @@ function isSnapshot(value: unknown): value is PaneStateSnapshot {
 
 const paneDefaults: Record<string, PaneStateSnapshot> = {}
 
-export const $paneStates = modeLayout.atom<Record<string, PaneStateSnapshot>>(
+export const $paneStates = layoutPersistence.atom<Record<string, PaneStateSnapshot>>(
   LAYOUT_KEYS.panes,
   () => ({ ...paneDefaults }),
   Codecs.json(parsed => {

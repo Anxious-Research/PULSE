@@ -15,71 +15,87 @@ const stored = () =>
     })
   )
 
-it('retains legacy data in memory when migration writes fail and retries on the next launch', () => {
-  const legacy = { sidebar: { open: false, widthOverride: 311 } }
-  window.localStorage.setItem(LAYOUT_KEYS.panes, JSON.stringify(legacy))
-  const storage = window.localStorage
-  vi.stubGlobal('localStorage', {
-    getItem: storage.getItem.bind(storage),
-    removeItem: storage.removeItem.bind(storage),
-    setItem: () => {
-      throw new DOMException('Full', 'QuotaExceededError')
-    }
-  })
-  const scope = createLayoutPersistence('simple', true)
-  const $panes = scope.atom(LAYOUT_KEYS.panes, () => ({}), Codecs.json())
-  expect($panes.get()).toEqual(legacy)
-  $panes.set({ sidebar: { open: true, widthOverride: 220 } })
-  scope.change('advanced', () => {})
-  expect($panes.get()).toEqual(legacy)
-  scope.change('simple', () => {})
-  expect($panes.get()).toEqual({ sidebar: { open: true, widthOverride: 220 } })
-  expect(window.localStorage.getItem('pulse.desktop.layoutModeScopes.v1')).toBeNull()
-  expect(JSON.parse(window.localStorage.getItem(LAYOUT_KEYS.panes)!)).toEqual(legacy)
+it('persists Workspace changes and keeps Focused edits in memory without writing storage', () => {
+  const scope = createLayoutPersistence('workspace', true)
+  const $panes = scope.atom(LAYOUT_KEYS.panes, () => ({ width: 200 }), Codecs.json())
 
-  vi.unstubAllGlobals()
-  createLayoutPersistence('simple', true)
-  expect(JSON.parse(window.localStorage.getItem(`${LAYOUT_KEYS.panes}.simple`)!)).toEqual(legacy)
-  expect(window.localStorage.getItem('pulse.desktop.layoutModeScopes.v1')).toBe('true')
-
-  window.localStorage.clear()
-  window.localStorage.setItem(LAYOUT_KEYS.hiddenTabs, '["bots"]')
-  vi.stubGlobal('localStorage', {
-    getItem: storage.getItem.bind(storage),
-    removeItem: storage.removeItem.bind(storage),
-    setItem: (key: string, value: string) => {
-      if (key === 'pulse.desktop.layoutModeScopes.v1') {
-        throw new DOMException('Full', 'QuotaExceededError')
-      }
-
-      storage.setItem(key, value)
-    }
-  })
-  const first = createLayoutPersistence('simple', true)
-  first.atom(LAYOUT_KEYS.hiddenTabs, () => [] as string[], Codecs.stringArray).set([])
-  const reloaded = createLayoutPersistence('simple', true)
-  expect(reloaded.atom(LAYOUT_KEYS.hiddenTabs, () => [] as string[], Codecs.stringArray).get()).toEqual([])
-})
-
-it('isolates invalid records and keeps auxiliary layouts off primary storage', () => {
-  window.localStorage.setItem(LAYOUT_KEYS.preset, 'user-custom')
-  window.localStorage.setItem(`${LAYOUT_KEYS.panes}.simple`, 'invalid-json')
-  const primary = createLayoutPersistence('advanced', true)
-  const $panes = primary.atom(LAYOUT_KEYS.panes, () => ({ width: 200 }))
-  $panes.set({ width: 300 })
-  primary.change('simple', () => {})
   expect($panes.get()).toEqual({ width: 200 })
-  primary.change('advanced', () => {})
+
+  $panes.set({ width: 300 })
+  expect(JSON.parse(window.localStorage.getItem(LAYOUT_KEYS.panes)!)).toEqual({ width: 300 })
+
+  scope.change('focused', () => {})
+  // Focused inherits the saved Workspace arrangement as its starting point.
   expect($panes.get()).toEqual({ width: 300 })
 
+  $panes.set({ width: 420 })
+  expect($panes.get()).toEqual({ width: 420 })
+  // The saved Workspace preference is never overwritten while Focused is active.
+  expect(JSON.parse(window.localStorage.getItem(LAYOUT_KEYS.panes)!)).toEqual({ width: 300 })
+
+  scope.change('workspace', () => {})
+  expect($panes.get()).toEqual({ width: 300 })
+
+  // Each Focused entry is a fresh window session: it inherits the saved
+  // Workspace arrangement again instead of a previous Focused visit's edits.
+  scope.change('focused', () => {})
+  expect($panes.get()).toEqual({ width: 300 })
+  scope.change('workspace', () => {})
+})
+
+it('boots Focused from the saved Workspace layout and never writes it back', () => {
+  window.localStorage.setItem(LAYOUT_KEYS.panes, JSON.stringify({ width: 300 }))
+  const scope = createLayoutPersistence('focused', true)
+  const $panes = scope.atom(LAYOUT_KEYS.panes, () => ({ width: 200 }), Codecs.json())
+
+  expect($panes.get()).toEqual({ width: 300 })
+
+  $panes.set({ width: 500 })
+  expect($panes.get()).toEqual({ width: 500 })
+  expect(JSON.parse(window.localStorage.getItem(LAYOUT_KEYS.panes)!)).toEqual({ width: 300 })
+})
+
+it('falls back on invalid storage without clobbering it from Focused', () => {
+  window.localStorage.setItem(LAYOUT_KEYS.panes, 'invalid-json')
+  const scope = createLayoutPersistence('focused', true)
+  const $panes = scope.atom(LAYOUT_KEYS.panes, () => ({ width: 200 }), Codecs.json())
+
+  expect($panes.get()).toEqual({ width: 200 })
+  $panes.set({ width: 500 })
+  expect($panes.get()).toEqual({ width: 500 })
+  expect(window.localStorage.getItem(LAYOUT_KEYS.panes)).toBe('invalid-json')
+})
+
+it('keeps auxiliary layouts in memory and off primary storage', () => {
+  window.localStorage.setItem(LAYOUT_KEYS.preset, 'user-custom')
   const before = stored()
-  const aux = createLayoutPersistence('simple', false)
+  const aux = createLayoutPersistence('workspace', false)
   const $preset = aux.atom(LAYOUT_KEYS.preset, () => 'default', Codecs.text)
+
   expect($preset.get()).toBe('default')
-  $preset.set('auxiliary')
-  aux.change('advanced', () => {})
-  $preset.set('auxiliary-advanced')
-  aux.change('simple', () => {})
-  expect($preset.get()).toBe('auxiliary')
+  $preset.set('custom')
+  aux.change('focused', () => {})
+  expect($preset.get()).toBe('default')
+  $preset.set('focused-custom')
+  aux.change('workspace', () => {})
+  expect($preset.get()).toBe('custom')
   expect(stored()).toEqual(before)
+})
+
+it('notifies restore listeners only when the mode actually changes', () => {
+  const scope = createLayoutPersistence('workspace', true)
+  const restores: string[] = []
+  const off = scope.onRestore(() => restores.push(scope.mode))
+
+  scope.change('workspace', () => {})
+  expect(restores).toEqual([])
+
+  scope.change('focused', () => {})
+  expect(restores).toEqual(['focused'])
+  expect(scope.mode).toBe('focused')
+  expect(scope.restoring).toBe(false)
+
+  off()
+  scope.change('workspace', () => {})
+  expect(restores).toEqual(['focused'])
 })

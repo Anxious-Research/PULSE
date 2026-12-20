@@ -194,10 +194,9 @@ def test_memory_write_context_is_bound_per_turn(tmp_path, monkeypatch):
 
 
 def test_malformed_local_output_not_accepted(monkeypatch):
-    from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"unfinished"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    from agent.brain import life_gateway, life_work as w
+    responses = iter([{"done": True, "message": {"content": '{"draft":"unfinished"}'}}])
+    monkeypatch.setattr(life_gateway, "complete", lambda body: next(responses))
     with pytest.raises(KeyError):
         w.generate(w.MODELS[0], "example", "brief")
 
@@ -256,27 +255,24 @@ def test_watch_across_days_and_stop_while_paused(worker, monkeypatch):
 
 
 def test_offline_only_brief_rejects_download(monkeypatch):
-    from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"2. Download the app.","verify":"Start it."}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    from agent.brain import life_gateway, life_work as w
+    responses = iter([{"done": True, "message": {"content": '{"draft":"2. Download the app.","verify":"Start it."}'}}])
+    monkeypatch.setattr(life_gateway, "complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="offline"):
         w.generate(w.MODELS[0], "Offline launch", "brief")
 
 
 def test_draft_rejects_unrequested_build_tools(monkeypatch):
-    from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"Use xcrun","verify":"Run xcodebuild"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    from agent.brain import life_gateway, life_work as w
+    responses = iter([{"done": True, "message": {"content": '{"draft":"Use xcrun","verify":"Run xcodebuild"}'}}])
+    monkeypatch.setattr(life_gateway, "complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="unrequested tools"):
         w.generate(w.MODELS[0], "Check app launch", "brief")
 
 
 def test_draft_rejects_unrequested_command(monkeypatch):
-    from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"Execute ./App.app","verify":"check logs"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    from agent.brain import life_gateway, life_work as w
+    responses = iter([{"done": True, "message": {"content": '{"draft":"Execute ./App.app","verify":"check logs"}'}}])
+    monkeypatch.setattr(life_gateway, "complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="shell command"):
         w.generate(w.MODELS[0], "Check app launch", "brief")

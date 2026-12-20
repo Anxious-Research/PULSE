@@ -59,7 +59,7 @@ import { TRANSCRIPT_DIRECTIVE_AREA, type TranscriptDirectiveContribution } from 
 import { setYoloEnabled } from '@/lib/yolo-session'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { watchDeadSessionPrune } from '@/store/dead-session-prune'
-import { $interfaceMode, $showsAdvancedChrome, setModeContext, toggleSimpleMode } from '@/store/interface-mode'
+import { $layoutMode, setLayoutContext, toggleLayoutMode } from '@/store/layout-mode'
 import {
   $fileBrowserOpen,
   $sidebarOpen,
@@ -119,7 +119,7 @@ import { $terminalTakeover, setTerminalTakeover } from '../right-sidebar/store'
 import { terminalPaletteToggle } from '../right-sidebar/terminal/reveal-focus'
 import { $workspaceIsPage, WORKSPACE_PAGE_HEADER_AREA } from '../routes'
 
-import { BASIC_TREE, DEFAULT_TREE, registerLayoutPresets } from './layout-presets'
+import { DEFAULT_TREE, registerLayoutPresets } from './layout-presets'
 import { bindLayoutSides } from './layout-sides'
 import { FilesPane, LogsPane, ReviewPaneContent } from './panes'
 import { ContribWiring, WiredPane } from './wiring'
@@ -402,17 +402,23 @@ registry.registerMany([
     get: () => $profileRailVisible.get(),
     set: enabled => $profileRailVisible.set(enabled)
   }),
-  // Simple hides most of the chrome that would offer the way back, so ⌘K is a
-  // guaranteed door (alongside the layout editor and Settings → Appearance).
-  paletteToggle({
-    id: 'view.simpleMode',
-    label: 'Simple mode',
-    action: 'view.toggleSimpleMode',
-    icon: SlidersHorizontal,
-    keywords: ['simple', 'advanced', 'mode', 'interface', 'chrome', 'minimal', 'focus', 'distraction'],
-    get: () => $interfaceMode.get() === 'simple',
-    set: toggleSimpleMode
-  }),
+  // Layout mode changes chrome density, never what PULSE can do. ⌘K stays a
+  // guaranteed door alongside the layout editor and Settings → Appearance.
+  {
+    id: 'view.layoutMode',
+    area: PALETTE_AREA,
+    data: {
+      id: 'view.layoutMode',
+      label: 'Layout mode',
+      action: 'view.layoutMode',
+      icon: SlidersHorizontal,
+      keywords: ['layout', 'mode', 'workspace', 'focused', 'chrome', 'minimal', 'focus', 'distraction'],
+      detail: () => ($layoutMode.get() === 'focused' ? 'Focused' : 'Workspace'),
+      detailVariant: 'state',
+      keepOpen: true,
+      run: toggleLayoutMode
+    } satisfies PaletteContribution
+  },
   paletteToggle({
     id: 'view.toggleTabStrip',
     label: 'Toggle tabs',
@@ -465,7 +471,7 @@ registry.registerMany([
 
 registerLayoutPresets()
 
-declareDefaultTree(DEFAULT_TREE, BASIC_TREE)
+declareDefaultTree(DEFAULT_TREE)
 
 // Bundled plugins load AFTER core, so a same-id contribution from a plugin
 // deliberately overrides the core default (last writer wins). Third-party
@@ -619,19 +625,21 @@ bindPaneVisibility(
   () => openReview($reviewScopeCwd.get(), $reviewScopeTarget.get())
 )
 // ⌃` / statusbar toggle — the terminal COLLAPSES to a rail (tab stays), not
-// hides; PTYs stay alive while collapsed (see PersistentTerminal). Simple has
-// no terminal: where chrome is off a closed one hides, rail and all, and ⌃`
-// is the door for the session.
+// hides; PTYs stay alive while collapsed (see PersistentTerminal). In Focused
+// mode the rail is hidden until the pane is opened for the session; ⌃` is the
+// door.
 bindToolPaneCollapse(
   'terminal',
   $terminalTakeover,
   () => setTerminalTakeover(false),
   () => setTerminalTakeover(true),
-  $showsAdvancedChrome
+  // Workspace keeps the terminal's collapsed rail on screen; Focused hides
+  // the rail until the pane is opened for this window session.
+  computed($layoutMode, mode => mode !== 'focused')
 )
 // Without the statusbar, the rail is the only way to switch profiles or gateways.
-$profiles.subscribe(profiles => setModeContext({ profileCount: profiles.length }))
-$connectionsRegistry.subscribe(registry => setModeContext({ connectionCount: registry?.connections.length ?? 0 }))
+$profiles.subscribe(profiles => setLayoutContext({ profileCount: profiles.length }))
+$connectionsRegistry.subscribe(registry => setLayoutContext({ connectionCount: registry?.connections.length ?? 0 }))
 // ⌘K door onto the same pane the keybind and statusbar pill flip.
 registry.register(terminalPaletteToggle)
 

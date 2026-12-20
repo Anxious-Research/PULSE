@@ -913,20 +913,21 @@ export const arSettings = {
       'ستُمسح اختياراتك للنماذج الظاهرة والمخفية وتعود قائمة كل مزوّد الافتراضية. تُحفظ النماذج المخصصة التي أضفتها وتظهر.',
     resetAction: 'إعادة التعيين'
   },
-  interfaceMode: {
-    title: 'وضع الواجهة',
-    hint: 'يغيّر ما يظهر، وليس ما يستطيع PULSE فعله.',
-    sessionNote: 'يحدده الوضع البسيط. التغيير هنا يستمر لهذه الجلسة فقط؛ بدّل إلى المتقدم لجعله خيارك.',
-    simple: {
-      label: 'بسيط',
-      description: 'للتحدث مع PULSE. الشريط الجانبي والدردشة؛ بلا طرفية أو لوحات ملفات أو فروقات.'
+  layoutMode: {
+    title: 'وضع التخطيط',
+    hint: 'يغيّر كثافة الواجهة، وليس ما يستطيع PULSE فعله.',
+    sessionNote:
+      'الوضع المركّز يغيّر هذه النافذة فقط لهذه الجلسة. تفضيلات مساحة العمل المحفوظة تبقى كما هي؛ بدّل إلى مساحة العمل لاستخدامها.',
+    workspace: {
+      label: 'مساحة العمل',
+      description: 'مساحة عمل كاملة. لوحات الأدوات وشريط الحالة والمؤشرات تتبع تفضيلاتك المحفوظة.'
     },
-    advanced: {
-      label: 'متقدم',
-      description: 'للمطورين. الطرفية والملفات والفروقات وشريط الحالة والتخطيطات، كما أعددتها.'
+    focused: {
+      label: 'مركّز',
+      description: 'عرض هادئ. تبدأ لوحات الأدوات وشريط الحالة مغلقة لهذه الجلسة؛ وتبقى كل الوجهات متاحة.'
     }
   }
 } satisfies Pick<
   TranslationOverrides,
-  'language' | 'settings' | 'modelAssignment' | 'modelPicker' | 'modelVisibility' | 'interfaceMode'
+  'language' | 'settings' | 'modelAssignment' | 'modelPicker' | 'modelVisibility' | 'layoutMode'
 >

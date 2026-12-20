@@ -20,12 +20,12 @@ import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/sto
 import { $composerPopoutGesturesEnabled, setComposerPopoutGesturesEnabled } from '@/store/composer-popout'
 import { $embedAllowed, $embedMode, clearEmbedAllowed, type EmbedMode, setEmbedMode } from '@/store/embed-consent'
 import {
-  $interfaceMode,
-  $modeShadowed,
-  INTERFACE_MODES,
-  type InterfaceMode,
-  setInterfaceMode
-} from '@/store/interface-mode'
+  $layoutMode,
+  $layoutSessionScoped,
+  LAYOUT_MODES,
+  type LayoutMode,
+  setLayoutMode
+} from '@/store/layout-mode'
 import { $introSplash, setIntroSplash } from '@/store/intro-splash'
 import { $fileBrowserOpen, setFileBrowserOpen } from '@/store/layout'
 import { $showModelPricing, setShowModelPricing } from '@/store/model-pricing'
@@ -414,13 +414,13 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
   const { t, isSavingLocale } = useI18n()
   const { themeName, mode, resolvedMode, availableThemes, setTheme, setMode } = useTheme()
   const toolViewMode = useStore($toolViewMode)
-  const toolViewShadowed = useStore($modeShadowed('toolViewMode'))
+  const toolViewShadowed = useStore($layoutSessionScoped('toolViewMode'))
   const hideCodeDiffs = useStore($hideCodeDiffs)
-  const hideCodeDiffsShadowed = useStore($modeShadowed('hideCodeDiffs'))
+  const hideCodeDiffsShadowed = useStore($layoutSessionScoped('hideCodeDiffs'))
   const hideThreadTimeline = useStore($hideThreadTimeline)
   const reasoningCollapsedByDefault = useStore($reasoningCollapsedByDefault)
-  const reasoningCollapsedShadowed = useStore($modeShadowed('reasoningCollapsedByDefault'))
-  const interfaceMode = useStore($interfaceMode)
+  const reasoningCollapsedShadowed = useStore($layoutSessionScoped('reasoningCollapsedByDefault'))
+  const layoutMode = useStore($layoutMode)
   const sessionListDensity = useStore($sessionListDensity)
   const tabStripDefault = useStore($tabStripDefault)
   const titlebarAppActionsSide = useStore($titlebarAppActionsSide)
@@ -430,7 +430,7 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
   const embedAllowed = useStore($embedAllowed)
   const composerPopoutGesturesEnabled = useStore($composerPopoutGesturesEnabled)
   const fileBrowserOpen = useStore($fileBrowserOpen)
-  const fileBrowserShadowed = useStore($modeShadowed('fileBrowserOpen'))
+  const fileBrowserShadowed = useStore($layoutSessionScoped('fileBrowserOpen'))
   const translucency = useStore($translucency)
   const glassMode = translucency.mode === 'glass' && GLASS_SUPPORTED
   const userBubbleTransparency = useStore($userBubbleTransparency)
@@ -509,18 +509,18 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
     { id: 'detailed', label: a.sessionDensityDetailed }
   ] as const satisfies readonly { id: SessionListDensity; label: string }[]
 
-  const interfaceModeOptions = INTERFACE_MODES.map(id => ({
+  const layoutModeOptions = LAYOUT_MODES.map(id => ({
     id,
-    label: t.interfaceMode[id].label
+    label: t.layoutMode[id].label
   })) satisfies readonly {
-    id: InterfaceMode
+    id: LayoutMode
     label: string
   }[]
 
-  // A row whose value Simple mode currently decides says so where the
-  // preference text would otherwise promise a persistence it cannot deliver.
+  // A row whose value Focused currently decides says so where the preference
+  // text would otherwise promise a persistence it cannot deliver.
   const withModeNote = (description: string, shadowed: boolean) =>
-    shadowed ? `${description} ${t.interfaceMode.sessionNote}` : description
+    shadowed ? `${description} ${t.layoutMode.sessionNote}` : description
 
   const tabStripOptions = [
     { id: 'auto', label: a.tabStripAuto },
@@ -718,15 +718,15 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
                 <SegmentedControl
                   onChange={id => {
                     triggerHaptic('selection')
-                    setInterfaceMode(id)
+                    setLayoutMode(id)
                   }}
-                  options={interfaceModeOptions}
-                  value={interfaceMode}
+                  options={layoutModeOptions}
+                  value={layoutMode}
                 />
               }
-              description={t.interfaceMode.hint}
-              id={settingElementId(ids.interfaceMode)}
-              title={t.interfaceMode.title}
+              description={t.layoutMode.hint}
+              id={settingElementId(ids.layoutMode)}
+              title={t.layoutMode.title}
             />
           )}
 
@@ -953,7 +953,7 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
           )}
 
           {/* The same state as the titlebar toggle / ⌘J, which persists across
-              launches — so this is the file browser's standing default. Simple
+              launches — so this is the file browser's standing default. Focused
               mode shadows it; a flip there only lasts the session, so say so. */}
           {show('window-layout') && (
             <ToggleRow

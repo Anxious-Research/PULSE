@@ -697,8 +697,8 @@ export const deOverrides = {
       'nav.capabilities': 'Skills öffnen',
       'nav.messaging': 'Messaging öffnen',
       'nav.artifacts': 'Artefakte öffnen',
-      'nav.cron': 'Geplante Jobs öffnen',
-      'nav.starmap': 'Memory-Graph öffnen',
+      'nav.cron': 'Geplant öffnen',
+      'nav.starmap': 'Brain öffnen',
       'nav.agents': 'Agenten öffnen',
       'session.new': 'Neue Session',
       'session.newTab': 'Neuer Session-Tab',
@@ -731,7 +731,7 @@ export const deOverrides = {
       'view.toggleStatusbar': 'Statusleiste umschalten',
       'view.toggleTabStrip': 'Tabs umschalten',
       'view.toggleProfileRail': 'Profil-Leiste ein-/ausblenden',
-      'view.toggleSimpleMode': 'Einfachen Modus umschalten',
+      'view.layoutMode': 'Layoutmodus wechseln',
       'view.showFiles': 'Dateibrowser anzeigen',
       'view.showBrowser': 'Browser umschalten',
       'view.toggleHud': 'HUD-Modus umschalten',
@@ -3980,10 +3980,12 @@ export const deOverrides = {
     profileRail: 'Profil-Leiste',
     nav: {
       'new-session': 'Neue Session',
+      life: 'Life',
       capabilities: 'Fähigkeiten',
       messaging: 'Messaging',
       artifacts: 'Artefakte',
-      cron: 'Geplante Jobs'
+      cron: 'Geplant',
+      starmap: 'Brain'
     },
     searchAria: 'Sessions durchsuchen',
     searchPlaceholder: 'Sessions durchsuchen…',
@@ -5355,18 +5357,18 @@ export const deOverrides = {
       cancelComment: 'Kommentar abbrechen'
     }
   },
-  interfaceMode: {
-    title: 'Oberflächenmodus',
-    hint: 'Ändert, was angezeigt wird, nicht was PULSE kann.',
+  layoutMode: {
+    title: 'Layoutmodus',
+    hint: 'Ändert die Dichte der Oberfläche, nicht was PULSE kann.',
     sessionNote:
-      'Vom einfachen Modus festgelegt. Eine Änderung hier gilt für diese Session; wechseln Sie zu „Erweitert“, um sie dauerhaft zu übernehmen.',
-    simple: {
-      label: 'Einfach',
-      description: 'Zum Chatten mit PULSE. Seitenleiste und Chat; keine Terminal-, Datei- oder Diff-Bereiche.'
+      'Fokussiert ändert nur diese Fenstersitzung. Ihre gespeicherten Workspace-Einstellungen bleiben unberührt; wechseln Sie zu Workspace, um sie zu nutzen.',
+    workspace: {
+      label: 'Workspace',
+      description: 'Vollständiger Arbeitsbereich. Werkzeugbereiche, Statusleiste und Anzeigen folgen Ihren gespeicherten Einstellungen.'
     },
-    advanced: {
-      label: 'Erweitert',
-      description: 'Für Entwickler. Terminal, Dateien, Diffs, Statusleiste und Layouts – so, wie Sie sie einrichten.'
+    focused: {
+      label: 'Fokussiert',
+      description: 'Ruhige Ansicht. Werkzeugbereiche und Statusleiste starten für diese Sitzung geschlossen; alle Ziele bleiben verfügbar.'
     }
   },
   zones: {

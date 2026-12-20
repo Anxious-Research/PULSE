@@ -33,7 +33,6 @@ import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { $activeConnectionId } from '@/store/connections'
 import { $cronJobs } from '@/store/cron'
 import { recordAction } from '@/store/desktop-metrics'
-import { $interfaceMode, $showsAdvancedChrome, shownInMode } from '@/store/interface-mode'
 import { $bindings } from '@/store/keybinds'
 import {
   $dismissedAutoProjectIds,
@@ -204,8 +203,8 @@ const NON_SESSION_LOAD_STEP = 10
 // screen — has the connection to itself first.
 const PROJECT_TREE_WARM_MS = 2_000
 
-// A row's `tier` is the one mode it belongs to (Simple keeps the setup rows,
-// Advanced adds the readouts); the list filters once, nothing is passed down.
+// Every destination is an ordinary row with a translated label (`s.nav.*`).
+// Layout mode changes chrome density, never which destinations exist.
 const SIDEBAR_NAV: SidebarNavItem[] = [
   {
     id: 'new-session',
@@ -216,7 +215,7 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
   },
   {
     id: 'life',
-    label: 'Life',
+    label: '',
     icon: props => <Codicon name="pulse" {...props} />,
     route: LIFE_ROUTE
   },
@@ -234,23 +233,21 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
     route: MESSAGING_ROUTE,
     keybindActionId: 'nav.messaging'
   },
-  // Artifacts and Scheduled jobs are outputs of running PULSE the developer
-  // way; Capabilities and Messaging are how anyone sets it up.
+  // Artifacts and Scheduled are outputs of running PULSE; Capabilities and
+  // Messaging are how anyone sets it up.
   {
     id: 'artifacts',
     label: '',
     icon: props => <Codicon name="files" {...props} />,
     route: ARTIFACTS_ROUTE,
-    keybindActionId: 'nav.artifacts',
-    tier: 'advanced'
+    keybindActionId: 'nav.artifacts'
   },
   {
     id: 'cron',
     label: '',
     icon: props => <Codicon name="watch" {...props} />,
     route: CRON_ROUTE,
-    keybindActionId: 'nav.cron',
-    tier: 'advanced'
+    keybindActionId: 'nav.cron'
   },
   // §7 of the brain spec: the memory vault's graph is one of PULSE's surfaces, so
   // it gets a permanent sidebar row next to the other outputs — not ⌘K-only.
@@ -446,26 +443,23 @@ export function ChatSidebar({
             id: c.id,
             label: data.label,
             icon: (props: { className?: string }) => <Codicon name={codicon} {...props} />,
-            route: data.path,
-            tier: data.tier
+            route: data.path
           }
         ]
       }),
     [navContributions]
   )
 
-  const interfaceMode = useStore($interfaceMode)
-  const showsAdvancedChrome = useStore($showsAdvancedChrome)
-
   // Nav preferences (`sidebarNav.prefs` contributions): a plugin may hide rows
   // or re-order them. Merged here, at render, from the registry — so the
   // preference never mutates the default list, and a plugin's disable/reload
-  // disposes its contribution and the rows come straight back.
+  // disposes its contribution and the rows come straight back. Layout mode
+  // never filters destinations: every row shows in Workspace and Focused.
   const navPrefs = useContributions(SIDEBAR_NAV_PREFS_AREA)
 
   const navItems = useMemo(
-    () => applySidebarNavPrefs([...SIDEBAR_NAV, ...contributedNav].filter(shownInMode(interfaceMode)), navPrefs),
-    [contributedNav, interfaceMode, navPrefs]
+    () => applySidebarNavPrefs([...SIDEBAR_NAV, ...contributedNav], navPrefs),
+    [contributedNav, navPrefs]
   )
 
   const panesFlipped = useStore($panesFlipped)
@@ -1558,7 +1552,7 @@ export function ChatSidebar({
     sortedSessions.length > 0 ||
     projectModel.length > 0 ||
     messagingGroups.length > 0 ||
-    (showsAdvancedChrome && cronJobs.length > 0)
+    cronJobs.length > 0
 
   // The sidebar's session-area mode — exposed as data-attributes so custom
   // skins can target project mode (overview vs. entered), archived, or search
@@ -1689,21 +1683,11 @@ export function ChatSidebar({
                             children: (
                               <TipKeybindLabel
                                 actionId={item.keybindActionId}
-                                text={
-                                  item.id === 'life'
-                                    ? 'Life'
-                                    : item.id === 'starmap'
-                                      ? 'Brain'
-                                      : (s.nav[item.id] ?? item.label)
-                                }
+                                text={s.nav[item.id] ?? item.label}
                               />
                             )
                           }
-                        : item.id === 'life'
-                          ? 'Life'
-                          : item.id === 'starmap'
-                            ? 'Brain'
-                            : (s.nav[item.id] ?? item.label)
+                        : (s.nav[item.id] ?? item.label)
                     }
                     type="button"
                   >
@@ -1718,7 +1702,7 @@ export function ChatSidebar({
                         Its own `sidebar-nav-` namespace: the overlay nav owns
                         `nav-<id>`, and both are on screen with Settings open. */}
                     <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>
-                      {item.id === 'life' ? 'Life' : item.id === 'starmap' ? 'Brain' : (s.nav[item.id] ?? item.label)}
+                      {s.nav[item.id] ?? item.label}
                     </span>
                     {isNewSession && (
                       <KbdGroup
@@ -1737,15 +1721,7 @@ export function ChatSidebar({
                     {isNewSession || item.route ? (
                       <ContextMenu>
                         <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
-                        <ContextMenuContent
-                          aria-label={
-                            item.id === 'life'
-                              ? 'Life'
-                              : item.id === 'starmap'
-                                ? 'Brain'
-                                : (s.nav[item.id] ?? item.label)
-                          }
-                        >
+                        <ContextMenuContent aria-label={s.nav[item.id] ?? item.label}>
                           <SplitSubmenu
                             kit={CONTEXT_SPLIT_KIT}
                             label={s.row.openInSplit}
@@ -2103,7 +2079,7 @@ export function ChatSidebar({
                 )
               })}
 
-            {!trimmedQuery && !worktreeGroupingActive && showsAdvancedChrome && cronJobs.length > 0 && (
+            {!trimmedQuery && !worktreeGroupingActive && cronJobs.length > 0 && (
               <SidebarCronJobsSection
                 jobs={cronJobs}
                 label={s.cronJobs}

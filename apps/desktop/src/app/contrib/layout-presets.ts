@@ -84,22 +84,21 @@ const QUAD_TREE = split(
 )
 
 export function registerLayoutPresets() {
-  // Simple is always the Basic arrangement; its one choice is which side the
-  // sidebar sits. The decks are Advanced — arranging tooling is the point.
+  // Every arrangement is available in every layout mode: mode changes chrome
+  // density, not which layouts exist.
   return registerBundledPresets([
-    { id: 'sidebar-left', title: 'Sidebar left', order: 0, tree: BASIC_TREE, resting: BASIC_RESTING, tier: 'simple' },
+    { id: 'sidebar-left', title: 'Sidebar left', order: 0, tree: BASIC_TREE, resting: BASIC_RESTING },
     {
       id: 'sidebar-right',
       title: 'Sidebar right',
       order: 1,
       tree: mirrorTreeHorizontal(BASIC_TREE),
-      resting: BASIC_RESTING,
-      tier: 'simple'
+      resting: BASIC_RESTING
     },
-    { id: 'default', title: 'Default', order: 0, tree: DEFAULT_TREE, tier: 'advanced' },
-    { id: 'basic', title: 'Basic', order: 5, tree: BASIC_TREE, resting: BASIC_RESTING, tier: 'advanced' },
-    { id: 'focus', title: 'Focus', order: 10, tree: FOCUS_TREE, resting: ['terminal'], tier: 'advanced' },
-    { id: 'terminal-deck', title: 'Terminal deck', order: 20, tree: TERMINAL_TREE, tier: 'advanced' },
-    { id: 'quad', title: 'Quad', order: 30, tree: QUAD_TREE, tier: 'advanced' }
+    { id: 'default', title: 'Default', order: 0, tree: DEFAULT_TREE },
+    { id: 'basic', title: 'Basic', order: 5, tree: BASIC_TREE, resting: BASIC_RESTING },
+    { id: 'focus', title: 'Focus', order: 10, tree: FOCUS_TREE, resting: ['terminal'] },
+    { id: 'terminal-deck', title: 'Terminal deck', order: 20, tree: TERMINAL_TREE },
+    { id: 'quad', title: 'Quad', order: 30, tree: QUAD_TREE }
   ])
 }

@@ -5,6 +5,7 @@ A draft is data, never a tool call. Only user ratings enter procedural memory.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import re
 import shutil

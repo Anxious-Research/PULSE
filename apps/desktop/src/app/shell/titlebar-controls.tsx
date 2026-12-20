@@ -17,7 +17,6 @@ import { formatModifierToken } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { toggleHud } from '@/store/hud'
-import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
   $leftSideOpen,
@@ -40,7 +39,7 @@ import {
 } from './titlebar'
 import { TitlebarIcon } from './titlebar-icon'
 
-export interface TitlebarTool extends Tiered {
+export interface TitlebarTool {
   id: string
   label: string
   active?: boolean
@@ -144,12 +143,11 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
   const panesFlipped = useStore($panesFlipped)
   const unreadCount = useStore($unreadSessionCount)
   const appActionsSide = useStore($titlebarAppActionsSide)
-  const interfaceMode = useStore($interfaceMode)
   const unreadBadge = unreadCount > 0 ? unreadCount : undefined
   const unreadHint = unreadBadge ? ` · ${t.titlebar.unreadSessions(unreadBadge)}` : ''
-  // One filter for every cluster: a tool's own `hidden`, then the mode's tier.
-  const shown = shownInMode(interfaceMode)
-  const visibleTool = (tool: TitlebarTool) => !tool.hidden && shown(tool)
+  // Layout mode changes density, never which tools exist: only a tool's own
+  // `hidden` removes it.
+  const visibleTool = (tool: TitlebarTool) => !tool.hidden
 
   // `titleBar.*` slot content is mount-scoped — a page's <Contribute> registers
   // only while that surface is up — so a non-empty area means a page is

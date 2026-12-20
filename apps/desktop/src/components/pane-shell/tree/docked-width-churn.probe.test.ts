@@ -21,7 +21,7 @@ async function boot() {
   const tree = await import('@/components/pane-shell/tree/store')
   const { registry } = await import('@/contrib/registry')
 
-  const { registerLayoutPresets, DEFAULT_TREE, BASIC_TREE } = await import('@/app/contrib/layout-presets')
+  const { registerLayoutPresets, DEFAULT_TREE } = await import('@/app/contrib/layout-presets')
 
   const { fixedTrackSize } = await import('@/components/pane-shell/tree/renderer/track-model')
 
@@ -65,7 +65,7 @@ async function boot() {
     }
   })
   registerLayoutPresets()
-  tree.declareDefaultTree(DEFAULT_TREE, BASIC_TREE)
+  tree.declareDefaultTree(DEFAULT_TREE)
   tree.watchContributedPanes()
 
   return { panes, tree, registry, fixedTrackSize }

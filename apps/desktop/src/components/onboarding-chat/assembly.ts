@@ -18,7 +18,6 @@ import { registry } from '@/contrib/registry'
 import { DOCKED_SIDEBAR_MIN_PX } from '@/hooks/use-mobile'
 import { runtimeTranslations } from '@/i18n/runtime'
 import { isOnboardingEnabled } from '@/lib/onboarding-enabled'
-import { $interfaceMode, type InterfaceMode, setInterfaceMode } from '@/store/interface-mode'
 import { setSidebarOpen } from '@/store/layout'
 import { loadMachineProfile, machineUserName } from '@/store/machine'
 import { skipGuide } from '@/store/onboarding-gate'
@@ -149,13 +148,8 @@ function reconcileLayout(id: string, tree: LayoutNode): void {
   dismissUndeclared()
 }
 
-export function assembleChatOnboarding(id: string, tree: LayoutNode, mode?: InterfaceMode): void {
+export function assembleChatOnboarding(id: string, tree: LayoutNode): void {
   const firstPick = $chatOnboardingSolo.get()
-
-  if (mode && mode !== $interfaceMode.get()) {
-    restorePreviousLayout()
-    setInterfaceMode(mode)
-  }
 
   previousLayout = null
 

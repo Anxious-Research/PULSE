@@ -32,7 +32,6 @@ import { browseBackward, browseForward, deriveUserHistory, isBrowsingHistory } f
 import { POPOUT_WIDTH_REM } from '@/store/composer-popout'
 import { parkQueuedPrompts, removeQueuedPrompt, unparkQueuedPrompts } from '@/store/composer-queue'
 import { $hudMode } from '@/store/hud'
-import { $showsAdvancedChrome } from '@/store/interface-mode'
 import { sessionBlockingPrompt } from '@/store/prompts'
 import { toggleReview } from '@/store/review'
 import { $gatewayState } from '@/store/session'
@@ -223,9 +222,8 @@ export function ChatBar({
   const chatOnboardingSolo = useStore($chatOnboardingSolo)
   const guidedChat = chatOnboardingSolo || (sessionId != null && onboardingThreadIds.includes(sessionId))
   // The git row (branch / worktree / PR / review) is the coding instrument the
-  // guide already hides; Simple mode hides it for the same reason, everywhere.
-  const showsAdvancedChrome = useStore($showsAdvancedChrome)
-  const codingRowShown = !guidedChat && showsAdvancedChrome
+  // guide already hides; layout mode changes density, never features.
+  const codingRowShown = !guidedChat
 
   const composerTourMarker = useTourMarker('composer')
 

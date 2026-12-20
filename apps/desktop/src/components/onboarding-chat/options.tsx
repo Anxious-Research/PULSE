@@ -3,7 +3,6 @@ import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import { IS_MAC } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
-import type { InterfaceMode } from '@/store/interface-mode'
 import { readableInk } from '@/themes/color'
 
 export const CONNECTOR_LEAD_ORDER = [
@@ -105,18 +104,16 @@ export type MiniNode = 1 | { dir: 'column' | 'row'; children: MiniNode[]; weight
 
 export const ELITE_LAYOUT_ID = 'terminal-deck'
 
-export const LAYOUTS: Array<{ description: string; id: string; mode: InterfaceMode; name: string; tree: MiniNode }> = [
+export const LAYOUTS: Array<{ description: string; id: string; name: string; tree: MiniNode }> = [
   {
     description: 'For talking to PULSE.',
     id: 'sidebar-left',
-    mode: 'simple',
     name: 'Basic',
     tree: { children: [1, 1], dir: 'row', weights: [1, 4.6] }
   },
   {
     description: 'For developers: terminal, files, diffs.',
     id: ELITE_LAYOUT_ID,
-    mode: 'advanced',
     name: 'Elite',
     tree: {
       children: [{ children: [1, 1, 1], dir: 'row', weights: [1, 3.2, 1.2] }, 1],

@@ -697,8 +697,8 @@ export const frOverrides = {
       'nav.capabilities': 'Ouvrir les skills',
       'nav.messaging': 'Ouvrir la messagerie',
       'nav.artifacts': 'Ouvrir les artefacts',
-      'nav.cron': 'Ouvrir les tâches planifiées',
-      'nav.starmap': 'Ouvrir le graphique de mémoire',
+      'nav.cron': 'Ouvrir Planifié',
+      'nav.starmap': 'Ouvrir Brain',
       'nav.agents': 'Ouvrir les agents',
       'session.new': 'Nouvelle session',
       'session.newTab': 'Nouvel onglet de session',
@@ -731,7 +731,7 @@ export const frOverrides = {
       'view.toggleStatusbar': 'Basculer la barre de statut',
       'view.toggleTabStrip': 'Basculer les onglets',
       'view.toggleProfileRail': 'Afficher ou masquer la barre des profils',
-      'view.toggleSimpleMode': 'Activer ou désactiver le mode simple',
+      'view.layoutMode': 'Changer le mode de disposition',
       'view.showFiles': "Afficher l'explorateur de fichiers",
       'view.showBrowser': 'Basculer le navigateur',
       'view.toggleHud': 'Basculer le mode HUD',
@@ -3992,10 +3992,12 @@ export const frOverrides = {
     profileRail: 'Barre des profils',
     nav: {
       'new-session': 'Nouvelle session',
+      life: 'Life',
       capabilities: 'Capacités',
       messaging: 'Messagerie',
       artifacts: 'Artefacts',
-      cron: 'Tâches planifiées'
+      cron: 'Planifié',
+      starmap: 'Brain'
     },
     searchAria: 'Rechercher des sessions',
     searchPlaceholder: 'Rechercher des sessions…',
@@ -5370,19 +5372,20 @@ export const frOverrides = {
       cancelComment: 'Annuler le commentaire'
     }
   },
-  interfaceMode: {
-    title: 'Mode d’interface',
-    hint: 'Modifie ce qui est affiché, pas ce que PULSE peut faire.',
+  layoutMode: {
+    title: 'Mode de disposition',
+    hint: 'Modifie la densité de l’interface, pas ce que PULSE peut faire.',
     sessionNote:
-      'Défini par le mode Simple. Une modification ici dure le temps de cette session ; passez en mode Avancé pour la conserver.',
-    simple: {
-      label: 'Simple',
+      'Concentré ne modifie que cette session de fenêtre. Vos préférences Enregistrées de l’espace de travail restent intactes ; passez en Espace de travail pour les utiliser.',
+    workspace: {
+      label: 'Espace de travail',
       description:
-        'Pour discuter avec PULSE. Barre latérale et conversation ; pas de panneaux terminal, fichiers ou diff.'
+        'Espace de travail complet. Les panneaux d’outils, la barre d’état et les indicateurs suivent vos préférences enregistrées.'
     },
-    advanced: {
-      label: 'Avancé',
-      description: 'Pour les développeurs. Terminal, fichiers, diffs, barre d’état et dispositions, selon vos réglages.'
+    focused: {
+      label: 'Concentré',
+      description:
+        'Vue calme. Les panneaux d’outils et la barre d’état démarrent fermés pour cette session ; toutes les destinations restent disponibles.'
     }
   },
   zones: {

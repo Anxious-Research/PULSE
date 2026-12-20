@@ -2525,10 +2525,12 @@ export const ja = defineLocale({
     },
     nav: {
       'new-session': '新しいセッション',
+      life: 'ライフ',
       capabilities: 'スキルとツール',
       messaging: 'メッセージング',
       artifacts: 'アーティファクト',
-      cron: 'スケジュール済みジョブ'
+      cron: 'スケジュール',
+      starmap: 'ブレイン'
     },
     searchAria: 'セッションを検索',
     searchPlaceholder: 'セッションを検索…',
@@ -3688,19 +3690,18 @@ export const ja = defineLocale({
     }
   },
 
-  interfaceMode: {
-    title: 'インターフェースモード',
-    hint: '表示される内容が変わるだけで、PULSE にできることは変わりません。',
+  layoutMode: {
+    title: 'レイアウトモード',
+    hint: '表示の密度が変わるだけで、PULSE にできることは変わりません。',
     sessionNote:
-      'シンプルモードで設定されています。ここでの変更はこのセッション中のみ有効です。自分の設定にするには詳細モードに切り替えてください。',
-    simple: {
-      label: 'シンプル',
-      description:
-        'PULSE と話すための表示。サイドバーとチャットのみ。ターミナル、ファイル、差分のペインは表示しません。'
+      '集中表示はこのウィンドウセッションだけに適用されます。保存済みのワークスペース設定は変更されません。ワークスペースに切り替えると元の設定が使われます。',
+    workspace: {
+      label: 'ワークスペース',
+      description: 'フルワークスペース。ツールペイン、ステータスバー、表示項目は保存済みの設定に従います。'
     },
-    advanced: {
-      label: '詳細',
-      description: '開発者向け。ターミナル、ファイル、差分、ステータスバー、レイアウトを設定したとおりに。'
+    focused: {
+      label: '集中',
+      description: '静かな表示。ツールペインとステータスバーはこのセッションでは閉じた状態で始まりますが、すべての目的地は利用できます。'
     }
   },
 

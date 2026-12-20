@@ -496,7 +496,7 @@ export const zh = defineLocale({
       'view.toggleStatusbar': '切换状态栏',
       'view.toggleTabStrip': '切换标签',
       'view.toggleProfileRail': '切换配置档案栏',
-      'view.toggleSimpleMode': '切换简洁模式',
+      'view.layoutMode': '切换布局模式',
       'view.showFiles': '显示文件浏览器',
       'view.showBrowser': '切换浏览器',
       'view.showTerminal': '显示终端',
@@ -3375,10 +3375,12 @@ export const zh = defineLocale({
     },
     nav: {
       'new-session': '新建会话',
+      life: 'Life',
       capabilities: '技能与工具',
       messaging: '消息平台',
       artifacts: '产物',
-      cron: '定时任务'
+      cron: '定时任务',
+      starmap: '大脑'
     },
     searchAria: '搜索会话',
     searchPlaceholder: '搜索会话…',
@@ -4667,17 +4669,17 @@ export const zh = defineLocale({
     }
   },
 
-  interfaceMode: {
-    title: '界面模式',
-    hint: '只改变显示的内容，不改变 PULSE 的能力。',
-    sessionNote: '由简洁模式设定。此处的更改仅在本次会话内生效；切换到高级模式即可保留为你的设置。',
-    simple: {
-      label: '简洁',
-      description: '用于与 PULSE 对话。只有侧边栏和聊天；没有终端、文件或差异面板。'
+  layoutMode: {
+    title: '布局模式',
+    hint: '只改变界面密度，不改变 PULSE 的能力。',
+    sessionNote: '专注模式仅影响当前窗口会话。已保存的工作区偏好不会改变；切换回工作区即可恢复使用。',
+    workspace: {
+      label: '工作区',
+      description: '完整工作区。工具面板、状态栏和各项读数遵循你保存的偏好。'
     },
-    advanced: {
-      label: '高级',
-      description: '面向开发者。终端、文件、差异、状态栏和布局，按你的设置显示。'
+    focused: {
+      label: '专注',
+      description: '安静视图。工具面板和状态栏在本次会话中默认关闭；所有目的地仍然可用。'
     }
   },
 

@@ -698,8 +698,8 @@ export const esOverrides = {
       'nav.capabilities': 'Abrir skills',
       'nav.messaging': 'Abrir mensajería',
       'nav.artifacts': 'Abrir artefactos',
-      'nav.cron': 'Abrir tareas programadas',
-      'nav.starmap': 'Abrir el grafo de memoria',
+      'nav.cron': 'Abrir Programado',
+      'nav.starmap': 'Abrir Brain',
       'nav.agents': 'Abrir agentes',
       'session.new': 'Nueva sesión',
       'session.newTab': 'Nueva pestaña de sesión',
@@ -732,7 +732,7 @@ export const esOverrides = {
       'view.toggleStatusbar': 'Alternar barra de estado',
       'view.toggleTabStrip': 'Mostrar u ocultar pestañas',
       'view.toggleProfileRail': 'Mostrar u ocultar la barra de perfiles',
-      'view.toggleSimpleMode': 'Activar o desactivar el modo simple',
+      'view.layoutMode': 'Cambiar modo de diseño',
       'view.showFiles': 'Mostrar explorador de archivos',
       'view.showBrowser': 'Alternar navegador',
       'view.toggleHud': 'Alternar modo HUD',
@@ -3972,10 +3972,12 @@ export const esOverrides = {
     profileRail: 'Barra de perfiles',
     nav: {
       'new-session': 'Nueva sesión',
+      life: 'Life',
       capabilities: 'Capacidades',
       messaging: 'Mensajería',
       artifacts: 'Artefactos',
-      cron: 'Tareas programadas'
+      cron: 'Programado',
+      starmap: 'Brain'
     },
     searchAria: 'Buscar sesiones',
     searchPlaceholder: 'Buscar sesiones…',
@@ -5349,19 +5351,20 @@ export const esOverrides = {
       cancelComment: 'Cancelar comentario'
     }
   },
-  interfaceMode: {
-    title: 'Modo de interfaz',
-    hint: 'Cambia lo que se muestra, no lo que PULSE puede hacer.',
+  layoutMode: {
+    title: 'Modo de diseño',
+    hint: 'Cambia la densidad de la interfaz, no lo que PULSE puede hacer.',
     sessionNote:
-      'Definido por el modo Simple. Un cambio aquí dura esta sesión; cambia a Avanzado para que sea permanente.',
-    simple: {
-      label: 'Simple',
-      description: 'Para hablar con PULSE. Barra lateral y chat; sin paneles de terminal, archivos ni diferencias.'
-    },
-    advanced: {
-      label: 'Avanzado',
+      'Enfocado solo cambia esta sesión de ventana. Tus preferencias guardadas de Espacio de trabajo no se tocan; cambia a Espacio de trabajo para usarlas.',
+    workspace: {
+      label: 'Espacio de trabajo',
       description:
-        'Para desarrolladores. Terminal, archivos, diferencias, barra de estado y diseños, como los configures.'
+        'Espacio de trabajo completo. Los paneles de herramientas, la barra de estado y los indicadores siguen tus preferencias guardadas.'
+    },
+    focused: {
+      label: 'Enfocado',
+      description:
+        'Vista tranquila. Los paneles de herramientas y la barra de estado empiezan cerrados en esta sesión; todos los destinos siguen disponibles.'
     }
   },
   zones: {

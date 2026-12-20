@@ -48,7 +48,7 @@ export const ar = defineLocale({
   shell: arChrome.shell,
   rightSidebar: arChrome.rightSidebar,
   preview: arArtifacts.preview,
-  interfaceMode: arSettings.interfaceMode,
+  layoutMode: arSettings.layoutMode,
   zones: arChrome.zones,
   contextMenu: arChrome.contextMenu,
   assistant: arAssistant.assistant,

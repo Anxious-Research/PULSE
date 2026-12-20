@@ -13,7 +13,7 @@ import { translateNow } from '@/i18n'
 import { LAYOUT_KEYS } from '@/lib/layout-persistence'
 import { Codecs } from '@/lib/persisted'
 import { writeKey } from '@/lib/storage'
-import { type InterfaceMode, modeLayout } from '@/store/interface-mode'
+import { layoutPersistence } from '@/store/layout-mode'
 import { notify } from '@/store/notifications'
 import { clearAllPaneSizeOverrides } from '@/store/panes'
 import { isBrowserWindow, isSecondaryWindow } from '@/store/windows'
@@ -51,7 +51,9 @@ import { tabStripVisibleForZone } from './renderer/strip-visibility'
 // assignment (chat could land in a corner cell). Retire them wholesale.
 writeKey('pulse.desktop.layoutTree.v1', null)
 
-const defaultTrees: Record<InterfaceMode, LayoutNode | null> = { advanced: null, simple: null }
+// One default tree for both layout modes. Focused inherits the saved
+// Workspace arrangement and closes its tool panes through session defaults.
+let defaultTree: LayoutNode | null = null
 
 function persist(tree: LayoutNode | null) {
   // A secondary window (single-chat pop-out) shares the origin's localStorage;
@@ -61,18 +63,16 @@ function persist(tree: LayoutNode | null) {
     return
   }
 
-  modeLayout.write(LAYOUT_KEYS.tree, tree === null ? null : JSON.stringify(tree))
+  layoutPersistence.write(LAYOUT_KEYS.tree, tree === null ? null : JSON.stringify(tree))
 }
 
 /** The live tree (null until a default is declared). A secondary window ignores
  *  the persisted (primary) layout and boots to the default — nothing but its
  *  own routed session. */
-export const $layoutTree = modeLayout.atom<LayoutNode | null>(
+export const $layoutTree = layoutPersistence.atom<LayoutNode | null>(
   LAYOUT_KEYS.tree,
-  () => defaultTrees[modeLayout.mode],
-  Codecs.json(parsed =>
-    isLayoutNode(parsed) ? normalize(migratePersistedTree(parsed)) : defaultTrees[modeLayout.mode]
-  ),
+  () => defaultTree,
+  Codecs.json(parsed => (isLayoutNode(parsed) ? normalize(migratePersistedTree(parsed)) : defaultTree)),
   true
 )
 
@@ -80,11 +80,7 @@ export const $layoutTree = modeLayout.atom<LayoutNode | null>(
  * Which layout preset the current tree came from; `'custom'` after the user
  * rearranges anything. Drives the picker's active highlight.
  */
-export const $activePresetId = modeLayout.atom(
-  LAYOUT_KEYS.preset,
-  () => (modeLayout.mode === 'simple' ? 'sidebar-left' : 'default'),
-  Codecs.text
-)
+export const $activePresetId = layoutPersistence.atom(LAYOUT_KEYS.preset, () => 'default', Codecs.text)
 
 export function markActivePreset(id: string) {
   $activePresetId.set(id)
@@ -150,7 +146,7 @@ export function setTreePaneHidden(paneId: string, hidden: boolean) {
   // Callers that want user-intent semantics (open the side, front the tab)
   // must call `revealTreePane` explicitly. We still front the pane in its
   // group so it's visible the next time the column is shown.
-  if (!hidden && !modeLayout.restoring) {
+  if (!hidden && !layoutPersistence.restoring) {
     frontPaneInGroup(paneId)
   }
 }
@@ -198,7 +194,7 @@ const paneSetCodec = {
   encode: (value: ReadonlySet<string>) => Codecs.stringArray.encode([...value])
 }
 
-export const $dismissedPanes = modeLayout.atom<ReadonlySet<string>>(
+export const $dismissedPanes = layoutPersistence.atom<ReadonlySet<string>>(
   LAYOUT_KEYS.dismissed,
   () => new Set(),
   paneSetCodec
@@ -246,7 +242,7 @@ const validShare = (share: unknown): share is number =>
 // meaningful against THAT pane: a reload re-docks tiles in anchor order
 // against a differently shaped row, and replaying an even-row 0.5 there is
 // how tiles later in the re-dock chain came back at half width (#108679).
-const $paneSharePartners = modeLayout.atom<Record<string, string>>(
+const $paneSharePartners = layoutPersistence.atom<Record<string, string>>(
   LAYOUT_KEYS.sharePartners,
   () => ({}),
   Codecs.json(value =>
@@ -272,7 +268,7 @@ export function endLayoutHydration(): void {
   layoutHydrating = false
 }
 
-const $paneShares = modeLayout.atom<Record<string, number>>(
+const $paneShares = layoutPersistence.atom<Record<string, number>>(
   LAYOUT_KEYS.shares,
   () => ({}),
   Codecs.json(value =>
@@ -362,7 +358,7 @@ export const $paneShareRecords = $paneShares
 // Persisted separately from `$hiddenTreePanes` (whose persistence each side
 // binding owns) so a hidden Bots tab stays hidden across launches even though
 // dock enforcement re-adopts the pane into the sessions zone every boot.
-export const $hiddenStripTabs = modeLayout.atom<ReadonlySet<string>>(
+export const $hiddenStripTabs = layoutPersistence.atom<ReadonlySet<string>>(
   LAYOUT_KEYS.hiddenTabs,
   () => new Set(),
   paneSetCodec
@@ -1060,7 +1056,7 @@ export function closeTreePane(paneId: string) {
  */
 export type TreeSide = 'left' | 'right'
 
-export const $collapsedTreeSides = modeLayout.atom<ReadonlySet<TreeSide>>(LAYOUT_KEYS.collapsed, () => new Set(), {
+export const $collapsedTreeSides = layoutPersistence.atom<ReadonlySet<TreeSide>>(LAYOUT_KEYS.collapsed, () => new Set(), {
   decode: raw => {
     const sides: unknown = JSON.parse(raw)
 
@@ -1072,7 +1068,7 @@ export const $collapsedTreeSides = modeLayout.atom<ReadonlySet<TreeSide>>(LAYOUT
   },
   encode: value => JSON.stringify([...value])
 })
-const hasPersistedSides = modeLayout.has(LAYOUT_KEYS.collapsed)
+const hasPersistedSides = layoutPersistence.has(LAYOUT_KEYS.collapsed)
 
 // Side visibility is DERIVED from an app store (the binding owns persistence
 // + button state). Reveals un-collapse the column directly instead of writing
@@ -1082,8 +1078,8 @@ const hasPersistedSides = modeLayout.has(LAYOUT_KEYS.collapsed)
 const sideOpeners: Partial<Record<TreeSide, (open: boolean) => void>> = {}
 const sideVisibility: Partial<Record<TreeSide, () => boolean>> = {}
 
-modeLayout.onRestore(() => {
-  if (!modeLayout.has(LAYOUT_KEYS.collapsed)) {
+layoutPersistence.onRestore(() => {
+  if (!layoutPersistence.has(LAYOUT_KEYS.collapsed)) {
     $collapsedTreeSides.set(
       new Set((Object.keys(sideVisibility) as TreeSide[]).filter(side => !sideVisibility[side]?.()))
     )
@@ -1100,7 +1096,7 @@ export function setTreeSideCollapsed(side: TreeSide, collapsed: boolean) {
   // Opening a side is an intent to SEE it — heal any pane of that side that a
   // stale dismissal record removed from the tree, so ⌘B/⌘J can never press on
   // nothing. Closing chrome panes is NEVER permanent (main parity).
-  if (!collapsed && !modeLayout.restoring) {
+  if (!collapsed && !layoutPersistence.restoring) {
     restoreDismissedSidePanes(side)
   }
 }
@@ -1376,10 +1372,8 @@ function adoptMissingPanes(target: LayoutNode, source: LayoutNode): LayoutNode {
  * persisted customization; a persisted tree from an older default adopts any
  * panes it's missing.
  */
-export function declareDefaultTree(tree: LayoutNode, simpleTree: LayoutNode = tree) {
-  defaultTrees.advanced = tree
-  defaultTrees.simple = simpleTree
-  const defaultTree = defaultTrees[modeLayout.mode]!
+export function declareDefaultTree(tree: LayoutNode) {
+  defaultTree = tree
   const current = $layoutTree.get()
 
   if (!current) {
@@ -1619,7 +1613,7 @@ export function adoptContributedPanes(): void {
 /** Adopt now + on every registry change (call once from the app root). */
 export function watchContributedPanes(): void {
   adoptContributedPanes()
-  modeLayout.onRestore(adoptContributedPanes)
+  layoutPersistence.onRestore(adoptContributedPanes)
   registry.subscribe(adoptContributedPanes)
 }
 
@@ -1657,7 +1651,7 @@ function commit(next: LayoutNode | null) {
 // Presets and resets hand placement back to the app.
 // ---------------------------------------------------------------------------
 
-export const $userPlacedPanes = modeLayout.atom<ReadonlySet<string>>(LAYOUT_KEYS.placed, () => new Set(), paneSetCodec)
+export const $userPlacedPanes = layoutPersistence.atom<ReadonlySet<string>>(LAYOUT_KEYS.placed, () => new Set(), paneSetCodec)
 
 function markPaneUserPlaced(paneId: string) {
   const next = toggledSet($userPlacedPanes.get(), paneId, true)
@@ -2022,6 +2016,11 @@ export function bindPaneVisibility(
   setTreePaneHidden(paneId, !$open.get())
   $open.listen(isOpen => setTreePaneHidden(paneId, !isOpen))
 
+  // Re-apply the effective visibility after a layout-mode switch restores the
+  // next mode's tree: Focused starts with hide-style panes closed, and
+  // returning to Workspace restores the saved visibility.
+  layoutPersistence.onRestore(() => setTreePaneHidden(paneId, !$open.get()))
+
   if (close) {
     registerPaneCloser(paneId, close)
   }
@@ -2053,7 +2052,7 @@ export function bindPaneVisibility(
  * tab was active — leave it alone.
  *
  * `$rail` says whether a CLOSED pane keeps its rail on screen. Off, the pane
- * hides instead (Simple has no terminal) — same store, same toggle, only the
+ * hides instead (Focused hides the rail) — same store, same toggle, only the
  * resting shape differs. Omitted means always.
  */
 export function bindToolPaneCollapse(
@@ -2070,20 +2069,35 @@ export function bindToolPaneCollapse(
   }
 
   $open.listen(isOpen => {
-    if (!modeLayout.restoring) {
+    if (!layoutPersistence.restoring) {
       isOpen ? revealTreePane(paneId) : setPaneCollapsed(paneId, true)
     }
   })
   registerPaneCloser(paneId, close)
   registerPaneOpener(paneId, open)
 
+  let syncRail: (() => void) | undefined
+
   if ($rail) {
     const sync = () => setTreePaneHidden(paneId, !$open.get() && !$rail.get())
 
+    syncRail = sync
     sync()
     $open.listen(sync)
     $rail.listen(sync)
   }
+
+  // A layout-mode switch restores the next mode's tree while suppressing the
+  // store listeners above. Re-apply this tool pane's effective open state to
+  // the restored tree so Focused starts closed (and its session reveal is
+  // honored) without writing the saved Workspace tree.
+  layoutPersistence.onRestore(() => {
+    if (!$open.get()) {
+      setPaneCollapsed(paneId, true)
+    }
+
+    syncRail?.()
+  })
 }
 
 /**
@@ -2248,8 +2262,8 @@ export function resetLayoutTree() {
     setStripTabHidden(paneId, false)
   }
 
-  $layoutTree.set(defaultTrees[modeLayout.mode])
-  markActivePreset(modeLayout.mode === 'simple' ? 'sidebar-left' : 'default')
+  $layoutTree.set(defaultTree)
+  markActivePreset('default')
   // Owners PRE-PLACE their panes into the fresh default (session tiles stack
   // into main as tabs) FIRST, so generic adoption sees them already in-tree
   // and never scatters them to their old edges.

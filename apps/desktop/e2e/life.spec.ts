@@ -8,12 +8,10 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     await waitForAppReady(fixture, 60000)
     const { page } = fixture
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Activity', { exact: true }).first().click({ timeout: 10000 })
+    await page.getByRole('button', { name: 'Life', exact: true }).first().click({ timeout: 10000 })
     await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     if (process.env.PULSE_E2E_LOCAL_DRAFT === '1') {
       await button('New brief').click()
-      const model = process.env.PULSE_E2E_LIFE_MODEL
-      if (model) await page.getByLabel('Local Ollama model').selectOption(model)
       await page
         .getByLabel('Leave a brief')
         .fill(
@@ -33,7 +31,7 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     await button('Pause Life').click()
     await expect(button('Resume Life')).toBeVisible()
     await button('Brain').click()
-    await button('Open memory graph').click()
+    await button('Open Brain').click()
     await expect(button('Resume Life')).not.toBeVisible()
   } finally {
     await fixture.cleanup()
@@ -61,7 +59,7 @@ test('approve a project function, close Desktop and verify its output with the g
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Activity', { exact: true }).first().click()
+    await page.getByRole('button', { name: 'Life', exact: true }).first().click()
     await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
@@ -96,7 +94,7 @@ test('approve a project function, close Desktop and verify its output with the g
     const reopened = await launchDesktop(buildAppEnv(sandbox))
     try {
       await waitForAppReady({ ...fixture, ...reopened }, 60000)
-      await reopened.page.getByText('Activity', { exact: true }).first().click()
+      await reopened.page.getByRole('button', { name: 'Life', exact: true }).first().click()
       await reopened.page.getByRole('button', { name: 'Projects', exact: true }).click()
       await expect(reopened.page.getByText(/3.3 examples passed/)).toBeVisible()
       if (process.env.PULSE_PROJECT_SHOT) await reopened.page.screenshot({ path: process.env.PULSE_PROJECT_SHOT })
@@ -109,7 +107,7 @@ test('approve a project function, close Desktop and verify its output with the g
 })
 
 test('standing focus reaches out and accepts an owner correction locally', async () => {
-  test.skip(process.env.PULSE_E2E_FOCUS !== '1', 'Requires a running local Ollama')
+  test.skip(process.env.PULSE_E2E_FOCUS !== '1', 'Requires a configured gateway model route')
   test.setTimeout(320000)
   const { mkdirSync, writeFileSync, readdirSync, readFileSync } = await import('node:fs')
   const { join } = await import('node:path')
@@ -127,7 +125,7 @@ test('standing focus reaches out and accepts an owner correction locally', async
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await page.getByText('Activity', { exact: true }).first().click()
+    await page.getByRole('button', { name: 'Life', exact: true }).first().click()
     await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
@@ -141,7 +139,6 @@ test('standing focus reaches out and accepts an owner correction locally', async
     await page
       .getByLabel('Ongoing focus')
       .fill('Help me prepare the Mac beta. Keep track of open tasks from my release notes and ask what to prioritize.')
-    await page.getByLabel('Focus model').selectOption(process.env.PULSE_E2E_LIFE_MODEL || 'qwen3.5:0.8b')
     await button('Follow this focus').click()
     await expect(page.getByLabel('Reply to PULSE')).toBeVisible({ timeout: 115000 })
     const output = readdirSync(project).filter(n => n.startsWith('PULSE-'))
@@ -164,7 +161,7 @@ test('standing focus reaches out and accepts an owner correction locally', async
 })
 
 test('PULSE home starts the conversation and delivers tested code without opening Life', async () => {
-  test.skip(process.env.PULSE_E2E_WORKSPACE !== '1', 'Runs with local Ollama and a disposable project')
+  test.skip(process.env.PULSE_E2E_WORKSPACE !== '1', 'Runs with a configured gateway model and a disposable project')
   test.setTimeout(270000)
   const { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync } = await import('node:fs')
   const { join } = await import('node:path')

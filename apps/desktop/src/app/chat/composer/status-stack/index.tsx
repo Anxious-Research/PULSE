@@ -32,7 +32,6 @@ import {
   stopBackgroundProcess
 } from '@/store/composer-status'
 import { $freeTierRoute, $freeTierStatus, freeTierStripPending } from '@/store/free-tier'
-import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import { $previewStatusBySession, dismissPreviewArtifact } from '@/store/preview-status'
 import { $sessionControlBySession, refreshSessionControl } from '@/store/session-control'
 import { $sharedMetricsConsent, sharedMetricsOfferPending } from '@/store/shared-metrics'
@@ -66,14 +65,7 @@ const GROUP_ICON: Record<StatusGroup['type'], string> = {
 }
 
 // Goals and todos are the plan the user is following; subagents and background
-// processes are how PULSE is executing it. Simple mode shows the plan only.
-const GROUP_TIER: Record<StatusGroup['type'], Tiered> = {
-  goal: {},
-  todo: {},
-  subagent: { tier: 'advanced' },
-  background: { tier: 'advanced' }
-}
-
+// processes are how PULSE is executing it. Every mode shows all of them.
 const groupLabel = (group: StatusGroup, s: Translations['statusStack']) => {
   if (group.type === 'goal') {
     const status = group.items[0]?.goalStatus
@@ -113,11 +105,9 @@ export function ComposerStatusStack({ onSubmit, queue, sessionId }: ComposerStat
   const { t } = useI18n()
   const navigate = useNavigate()
   const storedSessionId = useStore(useSessionView().$storedId)
-  const interfaceMode = useStore($interfaceMode)
-  const shown = useMemo(() => shownInMode(interfaceMode), [interfaceMode])
   // Hydrate always (delegate cards and session dots read the same store after
-  // a reload); keep POLLING only while the subagent group is on the shelf.
-  useSubagentSnapshot(sessionId, shown(GROUP_TIER.subagent))
+  // a reload); keep POLLING while the subagent group is on the shelf.
+  useSubagentSnapshot(sessionId, true)
   // Subscribe to THIS session's slice only. Both maps churn on other
   // sessions' activity (subagent ticks, background polls, preview updates in
   // any tile); a whole-map `useStore` re-rendered every mounted stack — one
@@ -152,14 +142,14 @@ export function ComposerStatusStack({ onSubmit, queue, sessionId }: ComposerStat
 
   // Every group, before the shelf decides what to SHOW: whether a dev server is
   // running is a fact about the session (it keeps its localhost preview chip
-  // alive) even when Simple keeps the background group itself off screen.
+  // alive) even when the shelf has no other rows.
   const allGroups = useMemo(() => groupStatusItems(items), [items])
 
   const hasRunningBackground = allGroups.some(g => g.type === 'background' && g.items.some(i => i.state === 'running'))
 
   const groups = useMemo(
-    () => allGroups.filter(group => shown(GROUP_TIER[group.type]) && (group.type !== 'goal' || !isStructuredSupported)),
-    [allGroups, isStructuredSupported, shown]
+    () => allGroups.filter(group => group.type !== 'goal' || !isStructuredSupported),
+    [allGroups, isStructuredSupported]
   )
 
   // Seed from the registry on session open; event-driven refreshes (terminal /

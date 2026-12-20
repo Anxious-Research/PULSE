@@ -753,8 +753,8 @@ export const en: Translations = {
       'nav.capabilities': 'Open skills',
       'nav.messaging': 'Open messaging',
       'nav.artifacts': 'Open artifacts',
-      'nav.cron': 'Open scheduled jobs',
-      'nav.starmap': 'Open memory graph',
+      'nav.cron': 'Open Scheduled',
+      'nav.starmap': 'Open Brain',
       'nav.agents': 'Open agents',
       'session.new': 'New session',
       'session.newTab': 'New session tab',
@@ -790,7 +790,7 @@ export const en: Translations = {
       'view.toggleStatusbar': 'Toggle status bar',
       'view.toggleTabStrip': 'Toggle tabs',
       'view.toggleProfileRail': 'Toggle profile rail',
-      'view.toggleSimpleMode': 'Toggle Simple mode',
+      'view.layoutMode': 'Switch layout mode',
       'view.showFiles': 'Show file browser',
       'view.showBrowser': 'Toggle browser',
       'view.toggleHud': 'Toggle HUD mode',
@@ -3600,11 +3600,12 @@ export const en: Translations = {
     profileRail: 'Profile rail',
     nav: {
       'new-session': 'New session',
+      life: 'Life',
       capabilities: 'Capabilities',
       messaging: 'Messaging',
       artifacts: 'Artifacts',
-      cron: 'Scheduled jobs',
-      starmap: 'Memory graph'
+      cron: 'Scheduled',
+      starmap: 'Brain'
     },
     searchAria: 'Search sessions',
     searchPlaceholder: 'Search sessions…',
@@ -4977,17 +4978,18 @@ export const en: Translations = {
     }
   },
 
-  interfaceMode: {
-    title: 'Interface mode',
-    hint: 'Changes what is shown, not what PULSE can do.',
-    sessionNote: 'Set by Simple mode. A change here lasts for this session; switch to Advanced to make it yours.',
-    simple: {
-      label: 'Simple',
-      description: 'For talking to PULSE. Sidebar and chat; no terminal, file or diff panes.'
+  layoutMode: {
+    title: 'Layout mode',
+    hint: 'Changes chrome density, not what PULSE can do.',
+    sessionNote:
+      'Focused only changes this window session. Your saved Workspace preferences are untouched; switch to Workspace to use them.',
+    workspace: {
+      label: 'Workspace',
+      description: 'Full workspace. Tool panes, status bar and readouts follow your saved preferences.'
     },
-    advanced: {
-      label: 'Advanced',
-      description: 'For developers. Terminal, files, diffs, statusbar and layouts, as you set them.'
+    focused: {
+      label: 'Focused',
+      description: 'Quiet view. Tool panes and status bar start closed for this session; every destination stays available.'
     }
   },
 

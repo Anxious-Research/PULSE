@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { en } from '@/i18n/en'
-import { $interfaceMode } from '@/store/interface-mode'
+import { setLayoutMode } from '@/store/layout-mode'
 import { $fileBrowserOpen, FILE_BROWSER_PANE_ID, setFileBrowserOpen, toggleFileBrowserOpen } from '@/store/layout'
 import { $paneStates } from '@/store/panes'
 
@@ -17,7 +17,7 @@ import { AppearanceSettings } from './appearance-settings'
 afterEach(() => {
   cleanup()
   act(() => {
-    $interfaceMode.set('advanced')
+    setLayoutMode('workspace')
     setFileBrowserOpen(false)
   })
 })
@@ -57,19 +57,22 @@ describe('File Browser setting', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 
-  it('says a flip is session-only while Simple mode decides the value', () => {
-    const note = en.interfaceMode.sessionNote
+  it('says a flip is session-only while Focused decides the value', () => {
+    const note = en.layoutMode.sessionNote
 
-    act(() => $interfaceMode.set('simple'))
+    act(() => setLayoutMode('focused'))
     const toggle = fileBrowserSwitch()
 
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
     expect(screen.getByText(content => content.includes(note))).toBeTruthy()
 
-    // Simple shadows the preference: the click is a session reveal, not a new default.
+    // Focused starts from its session default: the click is a session reveal,
+    // not a new saved Workspace preference.
     fireEvent.click(toggle)
     expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect($paneStates.get()[FILE_BROWSER_PANE_ID]?.open).toBe(false)
 
-    act(() => $interfaceMode.set('advanced'))
+    act(() => setLayoutMode('workspace'))
     expect(screen.queryByText(content => content.includes(note))).toBeNull()
     expect(toggle.getAttribute('aria-checked')).toBe('false')
   })

@@ -2,7 +2,7 @@ import { computed } from 'nanostores'
 
 import { allPaneIds } from '@/components/pane-shell/tree/model'
 import { $layoutTree, bindTreeSideVisibility, mirrorLayoutTree } from '@/components/pane-shell/tree/store'
-import { modeLayout } from '@/store/interface-mode'
+import { layoutPersistence } from '@/store/layout-mode'
 import { $fileBrowserOpen, $panesFlipped, $sidebarOpen, setFileBrowserOpen, setSidebarOpen } from '@/store/layout'
 
 /** Side toggles belong to panes, not physical edges. Derive the flip from the
@@ -34,7 +34,7 @@ export function bindLayoutSides() {
     const current = sessionsOnRight()
 
     // Restoration replaces the tree; a transient mismatch is not a flip gesture.
-    if (!modeLayout.restoring && current !== null && current !== flipped) {
+    if (!layoutPersistence.restoring && current !== null && current !== flipped) {
       mirrorLayoutTree()
     }
   })

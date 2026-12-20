@@ -7,7 +7,6 @@ import { allPaneIds, findGroupOfPane, group, split } from './model'
 import {
   applyLayoutPreset,
   deleteUserPreset,
-  layoutPresetTier,
   registerBundledPresets,
   saveCurrentLayoutAs
 } from './presets'
@@ -74,7 +73,7 @@ describe('resting presets', () => {
 
     disposers.push(
       registerBundledPresets([
-        { id: 'shows', title: 'Shows', order: 0, tree: ARRANGEMENT, tier: 'advanced' },
+        { id: 'shows', title: 'Shows', order: 0, tree: ARRANGEMENT },
         { id: 'rests', title: 'Rests', order: 1, tree: ARRANGEMENT, resting: ['terminal', 'files', 'review'] }
       ])
     )
@@ -129,7 +128,6 @@ describe('resting presets', () => {
 
     expect($terminal.get()).toBe(false)
     expect($files.get()).toBe(true)
-    expect(layoutPresetTier('user-mine')).toBeUndefined()
 
     deleteUserPreset('user-mine')
   })

@@ -22,7 +22,8 @@ import {
   setPaneCollapsed
 } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
-import { $showsAdvancedChrome } from '@/store/interface-mode'
+import { $layoutMode } from '@/store/layout-mode'
+import { computed } from 'nanostores'
 
 // Ctrl+`, the ⌘K row, and the statusbar pill reveal the terminal. That reveal
 // must make the on-screen xterm the keyboard target, and the claim has to
@@ -66,7 +67,7 @@ beforeAll(() => {
     $terminalTakeover,
     () => setTerminalTakeover(false),
     () => setTerminalTakeover(true),
-    $showsAdvancedChrome
+    computed($layoutMode, mode => mode !== 'focused')
   )
 })
 

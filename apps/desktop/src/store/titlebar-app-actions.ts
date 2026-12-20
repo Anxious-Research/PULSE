@@ -1,5 +1,4 @@
 import { type Codec, persistentAtom } from '@/lib/persisted'
-import { DEFAULT_INTERFACE_MODE, type InterfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 
 export type TitlebarAppActionsSide = 'left' | 'right'
 
@@ -24,19 +23,18 @@ export function setTitlebarAppActionsSide(side: TitlebarAppActionsSide) {
 }
 
 /**
- * The fixed titlebar tools and which of them are instrumentation. ONE table:
- * the buttons spread their entry to render, the width reservation counts the
- * same entries, so a tool Simple hides also releases the space it held.
- * Settings and Layout never carry a tier — they are the way back.
+ * The fixed titlebar tools. ONE table: the buttons spread their entry to
+ * render, the width reservation counts the same entries. Layout mode never
+ * hides a tool — every tool is available in Workspace and Focused.
  */
 export const TITLEBAR_FIXED_TOOLS = {
-  'flip-panes': { tier: 'advanced' },
-  hud: { tier: 'advanced' },
+  'flip-panes': {},
+  hud: {},
   layout: {},
-  'right-sidebar': { tier: 'advanced' },
+  'right-sidebar': {},
   settings: {},
   sidebar: {}
-} satisfies Record<string, Tiered>
+} satisfies Record<string, object>
 
 export type TitlebarFixedToolId = keyof typeof TITLEBAR_FIXED_TOOLS
 
@@ -44,17 +42,15 @@ export type TitlebarFixedToolId = keyof typeof TITLEBAR_FIXED_TOOLS
 const APP_ACTION_IDS: readonly TitlebarFixedToolId[] = ['settings', 'layout', 'hud']
 const RIGHT_FIXED_IDS: readonly TitlebarFixedToolId[] = ['flip-panes', 'right-sidebar']
 
-/** Button counts for the two titlebar clusters, for the mode that is rendering them. */
+/** Button counts for the two titlebar clusters. */
 export function titlebarAppActionsClusterCounts(
   side: TitlebarAppActionsSide,
   leftExtras = 0,
-  rightExtras = 0,
-  mode: InterfaceMode = DEFAULT_INTERFACE_MODE
+  rightExtras = 0
 ): { left: number; right: number } {
-  const shown = shownInMode(mode)
   const sidebar = 1
-  const appActions = APP_ACTION_IDS.filter(id => shown(TITLEBAR_FIXED_TOOLS[id])).length
-  const rightFixed = RIGHT_FIXED_IDS.filter(id => shown(TITLEBAR_FIXED_TOOLS[id])).length
+  const appActions = APP_ACTION_IDS.length
+  const rightFixed = RIGHT_FIXED_IDS.length
 
   if (side === 'left') {
     return { left: sidebar + appActions + leftExtras, right: rightFixed + rightExtras }

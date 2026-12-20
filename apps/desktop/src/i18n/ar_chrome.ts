@@ -193,10 +193,12 @@ export const arChrome = {
     },
     nav: {
       'new-session': 'جلسة جديدة',
+      life: 'Life',
       capabilities: 'المهارات',
       messaging: 'المراسلة',
       artifacts: 'العناصر',
-      cron: 'المهام المجدولة'
+      cron: 'المجدول',
+      starmap: 'الدماغ'
     },
     searchAria: 'البحث في الجلسات',
     searchPlaceholder: 'البحث في الجلسات...',

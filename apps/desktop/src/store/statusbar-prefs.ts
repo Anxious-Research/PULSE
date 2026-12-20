@@ -1,6 +1,6 @@
 import { Codecs, persistentAtom } from '@/lib/persisted'
 import { readKey } from '@/lib/storage'
-import { modeBound } from '@/store/interface-mode'
+import { layoutBound } from '@/store/layout-mode'
 
 // v1 (`pulse.desktop.statusbarHidden`) was seeded with the approval pill
 // hidden, so every existing store carries an `approval-mode` the user never
@@ -17,10 +17,10 @@ const STATUSBAR_VISIBLE_STORAGE_KEY = 'pulse.desktop.statusbarVisible.v2'
 // Whole-bar visibility, VS Code's `workbench.statusBar.visible`. On by default.
 // Hiding it unmounts the bar (its 15s status poll goes with it), so the way back
 // is the `view.toggleStatusbar` keybind or the ⌘K row, never the bar itself.
-// Simple mode rests the bar hidden without touching this preference.
+// Focused mode rests the bar hidden without touching this preference.
 const $statusbarVisiblePref = persistentAtom(STATUSBAR_VISIBLE_STORAGE_KEY, true, Codecs.bool)
 
-export const $statusbarVisible = modeBound('statusbarVisible', $statusbarVisiblePref, value =>
+export const $statusbarVisible = layoutBound('statusbarVisible', $statusbarVisiblePref, value =>
   $statusbarVisiblePref.set(value)
 )
 

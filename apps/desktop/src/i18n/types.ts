@@ -4219,12 +4219,12 @@ export interface Translations {
     }
   }
 
-  interfaceMode: {
+  layoutMode: {
     title: string
     hint: string
     sessionNote: string
-    simple: { label: string; description: string }
-    advanced: { label: string; description: string }
+    workspace: { label: string; description: string }
+    focused: { label: string; description: string }
   }
 
   zones: {

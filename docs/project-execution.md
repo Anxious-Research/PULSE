@@ -6,7 +6,7 @@ Base audit at 208d6c36. Only the paths listed below were inspected. The old BRAI
 |---|---|---|---|
 | Owner, memory, graph (A–C, K) | CLI and Desktop serve → run_agent → session.brain_turn_context and brain_encode_turn_async → vault, graph index, recall, record_access. MemoryManager syncs providers separately. StarMap reads the graph. Receipts are optional. | Preserve scope, verify restart, association, correction, scale. | PARTIAL |
 | Execution (D, H, I) | Session goals in pulse_cli/goals.py use an auxiliary judge. Life previously inspected two filenames. | Add explicit local objectives and evidence to Life in the existing profile. Exercise real files via scheduler, Desktop and restart. | PARTIAL |
-| Provider, tools, learning (F, G, J) | Agent tool executor, skills, bots and subagents have broader authority. Life drafts use loopback Ollama. Brain outcomes already record evidence. | Keep chat and provider configuration separate from file authority. Test verified alternate methods, unseen examples and provider recovery. | PARTIAL |
+| Provider, tools, learning (F, G, J) | Agent tool executor, skills, bots and subagents have broader authority. Life drafts and check-ins use the profile's selected gateway model route. Brain outcomes already record evidence. | Keep chat and provider configuration separate from file authority. Test verified alternate methods, unseen examples and provider recovery. | PARTIAL |
 | Reliability (E, M) | Gateway.run starts InProcessCronScheduler. Profile tick checks stop, drain and ownership before Life. Heartbeat and conversation goals provide no file checkpoint. | Reconcile staged writes under existing Life lock. Exercise real interruptions, revocation and an elapsed-time soak. | PARTIAL |
 | Delivery (L) | Electron → serve → scoped Life REST. Source update_cmd refreshes Python and Desktop. | Keep UI in Projects. Verify isolated source build, Git and update path. | PARTIAL |
 
@@ -20,7 +20,7 @@ Run the focused backend checks with `scripts/run_tests.sh tests/test_brain_auton
 
 ## Using delegated work
 
-Update the existing source installation with `pulse update --channel main`. Reopen Desktop and open **Activity → Projects**. Resume if previously paused. Use **Choose folder → Use folder**. The optional **Use with checks** adds the old README and TESTPLAN check. An existing metadata grant never becomes a content grant on upgrade.
+Update the existing source installation with `pulse update --channel main`. Reopen Desktop and open **Life → Projects**. Resume if previously paused. Use **Choose folder → Use folder**. The optional **Use with checks** adds the old README and TESTPLAN check. An existing metadata grant never becomes a content grant on upgrade.
 
 1. Choose **New objective**. Provide a short request, a relative file name and optional priority, target time or prerequisite. A target time orders eligible tasks. It does not guarantee delivery. Prerequisites wait for verified work, and the user can stop dependents.
 2. Select **Review plan**. Check the exact action, folder, file and frequency. Clarify or cancel if the plan misses any requirement. The request selects a bounded recipe. Arbitrary natural language constraints cannot be enforced. Only **Approve and queue** grants permission.
@@ -31,7 +31,7 @@ Update the existing source installation with `pulse update --channel main`. Reop
 
 **Start automatic work** grants the selected actions for one registered folder. Within about a minute of an eligible scheduler check, Life considers one changed file. The grant covers existing and new directly contained files, with at most 250 directory entries including outputs. Only plain files with supported names and sizes qualify. No hidden files, links, subfolders or PULSE- outputs are selected. No-ops produce no copies. Model suggestions only change the order of approved categories. The worker rechecks the original hash, folder identity and approval before publication. **Stop automatic work** revokes this authority. An ordinary focus, chat message or filename cannot authorize a new operation.
 
-Up to 12 automatic jobs may start per rolling day. This is separate from the 12 Life model attempts. When the list of 20 objectives fills, the oldest verified automatic entry without dependents can leave the list. Its output stays on disk. If no entry qualifies, free a slot in Projects. A folder exceeding 250 entries must be reorganized by the owner. The list of supported automatic actions is Markdown task extraction, CSV deduplication, JSON comma repair and Python colon repair. Function generation still requires a separate reviewed objective.
+Up to 12 automatic jobs may start per rolling day. Model-backed drafts and check-ins use the gateway model route and are not subject to a fixed daily attempt cap. When the list of 20 objectives fills, the oldest verified automatic entry without dependents can leave the list. Its output stays on disk. If no entry qualifies, free a slot in Projects. A folder exceeding 250 entries must be reorganized by the owner. The list of supported automatic actions is Markdown task extraction, CSV deduplication, JSON comma repair and Python colon repair. Function generation still requires a separate reviewed objective.
 
 ### Supported requests and exact limits
 
@@ -95,14 +95,14 @@ These observations used disposable profiles. The classifications below apply to 
 | G | VERIFIED | Seven unseen CSV inputs improved from 2 to 7 first-pass successes. Both strategies ultimately produced identical correct outputs. Function search required 22 candidates initially, 1 on a new matching task and 12 after a change in requirements. |
 | H | VERIFIED | Repeatedly changed approved exports triggered processing across five worker starts without new messages. |
 | I | VERIFIED | Tests cover duplicate suppression, ambiguity, changed grants, profile boundaries, symlink refusal, pause, stop and preserving an existing output. |
-| J | PARTIAL | Injected provider outage retained a queued triage task. A later successful call completed it. The actual local model was tested separately. No physical network outage was induced. |
+| J | PARTIAL | An injected provider outage retained a queued triage task and a later successful call completed it. No physical network outage was induced. |
 | K | PARTIAL | Cold indexes took 150 and 144 ms. Three linked lookups averaged 165 and 163 ms respectively. Peak RSS reached 68.3 MiB in the recall process. Synthetic corpus, no long-term precision study. |
 | L | PARTIAL | Native Desktop source build and real foreground gateway in separate fixtures. Gateway deduplicated an export in 4.54 seconds including startup. Source checks and channel integration tests ran without upgrading an installed app. |
 | M | PARTIAL | The initial short run exposed delayed rechecking after restart. After correction, 201.5 elapsed seconds, 5 starts, 5 changed inputs and exactly 5 results. Worker peak RSS about 52 MiB. The seven-day harness is implemented. A complete week, real sleep/wake and login cycles remain unverified. |
 
 The regression run covered 53 files with 856 passing tests and two skips. This is a selected suite. Full arbitrary project engineering, sandboxed Git worktree application, automatic development of novel tools, cross-provider personal-model evaluation and full transactional recovery of ambiguous memory writes remain open. The current permissions do not grant any of these capabilities.
 
-In a separate warm scheduler probe, an idle interval of 12.02 seconds including one tick used 0.009 process CPU seconds. A 9,000-row CSV with 8,000 duplicates reached verified status in 0.081 seconds and used 0.038 process CPU seconds. Peak process RSS was 45.8 MiB. These are single observations without Electron or model weights. The Electron run used a real local qwen3.5:4b for the draft, then reopened the temporary Desktop profile after the function test and displayed the verified file. The registration-only option did not enable README checks.
+In a separate warm scheduler probe, an idle interval of 12.02 seconds including one tick used 0.009 process CPU seconds. A 9,000-row CSV with 8,000 duplicates reached verified status in 0.081 seconds and used 0.038 process CPU seconds. Peak process RSS was 45.8 MiB. These are single observations without Electron or model weights. The Electron run used a real model for the draft, then reopened the temporary Desktop profile after the function test and displayed the verified file. The registration-only option did not enable README checks.
 
 ## Standing focus and automatic work on macOS arm64
 
@@ -111,10 +111,10 @@ The previous worker depended on a target filename or a reminder watch. The same 
 | Requirement | Status | Evidence and limit |
 |---|---|---|
 | Work without another message | VERIFIED | In a temporary profile, the real scheduler started with an empty folder. Two files arrived later. The script read back a line-numbered open task at 66.6 s and a deduplicated CSV at 126.2 s. The unapproved JSON stayed untouched. |
-| Resource use | VERIFIED | A single timed run of the scheduler fixture took 127.82 s, 0.77 s user CPU and 1.12 s system CPU. The macOS time utility reported peak RSS of 40,452,096 bytes. This excludes Electron and Ollama. It is not a battery or whole-system measurement. |
+| Resource use | VERIFIED | A single timed run of the scheduler fixture took 127.82 s, 0.77 s user CPU and 1.12 s system CPU. The macOS time utility reported peak RSS of 40,452,096 bytes. This excludes Electron and any model runtime. It is not a battery or whole-system measurement. |
 | Decision and correction loop | PARTIAL | Tests inject a category choice, confirm the next file order changes, check that rejection clears the priority and verify that an explicit preference enters the next prompt. No long-term improvement in conversational accuracy has been measured. |
 | Legacy profile | VERIFIED | The integration fixture reads the previous work and review shapes with an existing draft and selected project. It records a fresh tick, preserves the draft and grants no new access. No migration is required. |
-| Reliability and revocation | VERIFIED | Tests cover queue rollover without dropping manual or dependency-linked entries, budget recovery, stale sources, link refusal, no-op detection, pending context on revocation and cancellation during inference. |
+| Reliability and revocation | VERIFIED | Tests cover queue rollover without dropping manual or dependency-linked entries, retry recovery, stale sources, link refusal, no-op detection, pending context on revocation and cancellation during inference. |
 | Notification delivery | IMPLEMENTED BUT UNVERIFIED | Event selection and opt-in are covered. Native banner delivery under macOS notification permissions was not exercised. |
 | General project agent | PARTIAL | File work is restricted to the listed transformations. Free-form project decomposition, application control and unrestricted repository changes are outside this worker. |
 

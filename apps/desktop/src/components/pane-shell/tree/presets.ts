@@ -10,8 +10,6 @@
 
 import { registry } from '@/contrib/registry'
 import { readJson, writeJson, writeKey } from '@/lib/storage'
-import { asLayoutIntent, type Tiered } from '@/store/interface-mode'
-
 import { allPaneIds, findGroupOfPane, isLayoutNode, type LayoutNode } from './model'
 import { stripPresetLivePanes, stripPresetResting } from './preset-tree'
 import { $dismissedPanes, $hiddenTreePanes, $layoutTree, applyTree, markActivePreset } from './store'
@@ -21,11 +19,11 @@ export const LAYOUTS_AREA = 'layouts'
 /**
  * A preset is the tree plus what the tree cannot say. `resting` names the
  * panes it places but leaves CLOSED — every other pane it places opens on
- * apply, so a preset states what is on screen. `tier` names the one mode
- * whose shelf carries it. Both stay off `data`, which every consumer reads as
- * a bare `LayoutNode`.
+ * apply, so a preset states what is on screen. It stays off `data`, which
+ * every consumer reads as a bare `LayoutNode`. Every preset is available in
+ * every layout mode.
  */
-export interface LayoutPresetSpec extends Tiered {
+export interface LayoutPresetSpec {
   id: string
   order: number
   resting?: readonly string[]
@@ -33,7 +31,7 @@ export interface LayoutPresetSpec extends Tiered {
   tree: LayoutNode
 }
 
-const specs = new Map<string, Pick<LayoutPresetSpec, 'resting' | 'tier'>>()
+const specs = new Map<string, Pick<LayoutPresetSpec, 'resting'>>()
 
 export function registerBundledPresets(bundled: readonly LayoutPresetSpec[]) {
   for (const spec of bundled) {
@@ -45,12 +43,9 @@ export function registerBundledPresets(bundled: readonly LayoutPresetSpec[]) {
   )
 }
 
-function rememberSpec(id: string, { resting, tier }: Pick<LayoutPresetSpec, 'resting' | 'tier'>) {
-  specs.set(id, { resting, tier })
+function rememberSpec(id: string, { resting }: Pick<LayoutPresetSpec, 'resting'>) {
+  specs.set(id, { resting })
 }
-
-/** User decks have no tier, so every shelf carries them. */
-export const layoutPresetTier = (id: string) => specs.get(id)?.tier
 
 const NO_RESTING: ReadonlySet<string> = new Set()
 
@@ -199,9 +194,8 @@ export function deleteUserPreset(id: string) {
 export const isUserPreset = (id: string) => id in userPresets
 
 /** Apply a preset's tree (deep-cloned so live edits never mutate the preset),
- *  opening what it places and resting what it says to. In Simple the mode
- *  already decides what rests, so the open/close side of a layout pick yields
- *  to it instead of surfacing shadowed panes for the session.
+ *  opening what it places and resting what it says to. The chosen arrangement
+ *  is the user's intent in every layout mode.
  *
  *  Strips live tiles on the way in as well: a preset registered by a plugin —
  *  or handed straight to this function before a reload healed the store — must
@@ -214,5 +208,5 @@ export function applyLayoutPreset(id: string, tree: LayoutNode) {
     return
   }
 
-  asLayoutIntent(() => applyTree(geometry, id, specs.get(id)?.resting))
+  applyTree(geometry, id, specs.get(id)?.resting)
 }

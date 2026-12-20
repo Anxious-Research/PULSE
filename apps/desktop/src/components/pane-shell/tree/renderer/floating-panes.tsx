@@ -21,7 +21,7 @@ import type { Contribution } from '@/contrib/types'
 import { LAYOUT_KEYS } from '@/lib/layout-persistence'
 import { Codecs } from '@/lib/persisted'
 import { cn } from '@/lib/utils'
-import { modeLayout } from '@/store/interface-mode'
+import { layoutPersistence } from '@/store/layout-mode'
 
 import { hiddenPaneProps, PaneLifecycleContext, PaneVisibleContext } from '../../pane-visibility'
 import { $hiddenTreePanes } from '../store'
@@ -46,7 +46,7 @@ interface StoredRect {
   collapsed?: boolean
 }
 
-const $positions = modeLayout.atom<Record<string, StoredRect>>(
+const $positions = layoutPersistence.atom<Record<string, StoredRect>>(
   LAYOUT_KEYS.floating,
   () => ({}),
   Codecs.json(value =>
@@ -95,7 +95,7 @@ function FloatingPane({ pane }: { pane: Contribution }) {
     (next: FloatingRect, nextCollapsed: boolean) => {
       const positions = { ...$positions.get(), [pane.id]: { x: next.x, y: next.y, collapsed: nextCollapsed } }
       $positions.set(positions)
-      modeLayout.write(LAYOUT_KEYS.floating, JSON.stringify(positions))
+      layoutPersistence.write(LAYOUT_KEYS.floating, JSON.stringify(positions))
     },
     [pane.id]
   )

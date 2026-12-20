@@ -1,7 +1,6 @@
 import type * as React from 'react'
 
 import type { ChatMessage } from '@/lib/chat-messages'
-import type { Tiered } from '@/store/interface-mode'
 import type { SessionMessage, UsageStats } from '@/types/pulse'
 
 export interface ContextSuggestion {
@@ -124,9 +123,17 @@ export interface HandoffFailResponse {
 }
 
 export type SidebarNavId =
-  'artifacts' | 'capabilities' | 'command-center' | 'cron' | 'messaging' | 'new-session' | 'settings' | 'starmap'
+  | 'artifacts'
+  | 'capabilities'
+  | 'command-center'
+  | 'cron'
+  | 'life'
+  | 'messaging'
+  | 'new-session'
+  | 'settings'
+  | 'starmap'
 
-export interface SidebarNavItem extends Tiered {
+export interface SidebarNavItem {
   /** Built-in view id, or a contributed row's namespaced contribution id. */
   id: SidebarNavId | (string & {})
   label: string

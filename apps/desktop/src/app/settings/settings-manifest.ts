@@ -76,10 +76,10 @@ export const SETTINGS_MANIFEST = {
       ['font', 'monospace', 'nerd font', 'glyphs', 'shell'],
       'terminalFont'
     ),
-    interfaceMode: {
+    layoutMode: {
       subpage: 'window-layout',
-      keywords: ['simple', 'advanced', 'mode', 'interface', 'chrome', 'minimal', 'focus'],
-      copy: t => ({ label: t.interfaceMode.title, description: t.interfaceMode.hint })
+      keywords: ['workspace', 'focused', 'mode', 'layout', 'chrome', 'minimal', 'focus'],
+      copy: t => ({ label: t.layoutMode.title, description: t.layoutMode.hint })
     },
     sessionDensity: appearanceSetting(
       'window-layout',

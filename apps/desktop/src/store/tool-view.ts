@@ -1,7 +1,7 @@
 import { atom, computed, type ReadableAtom } from 'nanostores'
 
 import { persistBoolean, storedBoolean } from '@/lib/storage'
-import { modeBound } from '@/store/interface-mode'
+import { layoutBound } from '@/store/layout-mode'
 
 export type ToolViewMode = 'product' | 'technical'
 
@@ -12,7 +12,7 @@ const HIDE_CODE_DIFFS_STORAGE_KEY = 'pulse.desktop.toolView.hideCodeDiffs'
 const TOOL_DISCLOSURE_STORAGE_KEY = 'pulse.desktop.toolDisclosure.v1'
 const MAX_DISCLOSURE_STATES = 240
 
-// Simple mode rests on product summaries, diffs folded, without touching either
+// Focused mode rests on product summaries, diffs folded, without touching either
 // preference.
 const $toolViewModePref = atom<ToolViewMode>(
   storedBoolean(TOOL_VIEW_TECHNICAL_STORAGE_KEY, false) ? 'technical' : 'product'
@@ -20,8 +20,8 @@ const $toolViewModePref = atom<ToolViewMode>(
 
 const $hideCodeDiffsPref = atom(storedBoolean(HIDE_CODE_DIFFS_STORAGE_KEY, false))
 
-export const $toolViewMode = modeBound('toolViewMode', $toolViewModePref, mode => $toolViewModePref.set(mode))
-export const $hideCodeDiffs = modeBound('hideCodeDiffs', $hideCodeDiffsPref, hidden => $hideCodeDiffsPref.set(hidden))
+export const $toolViewMode = layoutBound('toolViewMode', $toolViewModePref, mode => $toolViewModePref.set(mode))
+export const $hideCodeDiffs = layoutBound('hideCodeDiffs', $hideCodeDiffsPref, hidden => $hideCodeDiffsPref.set(hidden))
 export const $toolDisclosureStates = atom<ToolDisclosureStates>(loadToolDisclosureStates())
 const disclosureOpenCache = new Map<string, ReadableAtom<boolean | undefined>>()
 const anyDisclosureOpenCache = new Map<string, ReadableAtom<boolean>>()

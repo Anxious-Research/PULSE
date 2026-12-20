@@ -23,7 +23,7 @@ import { connectionScopedAtom } from '@/lib/connection-scoped'
 import { LAYOUT_KEYS } from '@/lib/layout-persistence'
 import { type Codec, Codecs, persistentAtom } from '@/lib/persisted'
 import { arraysEqual, insertUniqueId, readKey } from '@/lib/storage'
-import { modeBound, modeLayout } from '@/store/interface-mode'
+import { layoutBound, layoutPersistence } from '@/store/layout-mode'
 
 import { trackArea } from './desktop-metrics'
 import { $paneStates, ensurePaneRegistered, setPaneOpen, setPaneWidthOverride } from './panes'
@@ -92,14 +92,14 @@ export const $sidebarOpen: ReadableAtom<boolean> = computed(
 )
 
 // The file tree's own toggle (⌘J), which doubles as the RIGHT side's collapse.
-// Simple mode rests it closed without touching the pane record; ⌘J still opens
-// it for the session.
+// Focused rests it closed without touching the saved pane record; ⌘J still
+// opens it for the session.
 const $fileBrowserOpenPref: ReadableAtom<boolean> = computed(
   $paneStates,
   states => states[FILE_BROWSER_PANE_ID]?.open ?? false
 )
 
-export const $fileBrowserOpen = modeBound('fileBrowserOpen', $fileBrowserOpenPref, open =>
+export const $fileBrowserOpen = layoutBound('fileBrowserOpen', $fileBrowserOpenPref, open =>
   setPaneOpen(FILE_BROWSER_PANE_ID, open)
 )
 
@@ -336,7 +336,7 @@ const $sidebarSortKey = persistentAtom<SidebarSortKey>(
   oneOf(SIDEBAR_SORT_KEYS, 'updated')
 )
 
-// Simple mode rests the rows on what was said and when, without touching
+// Focused mode rests the rows on what was said and when, without touching
 // this preference.
 const $sidebarRowMetaPref = persistentAtom<SidebarRowMeta[]>(
   SIDEBAR_ROW_META_STORAGE_KEY,
@@ -344,7 +344,7 @@ const $sidebarRowMetaPref = persistentAtom<SidebarRowMeta[]>(
   listOf(ROW_META)
 )
 
-export const $sidebarRowMeta = modeBound('sidebarRowMeta', $sidebarRowMetaPref, meta => $sidebarRowMetaPref.set(meta))
+export const $sidebarRowMeta = layoutBound('sidebarRowMeta', $sidebarRowMetaPref, meta => $sidebarRowMetaPref.set(meta))
 
 /** Inbox style: render the flat list's session rows as three-line cards
  *  (project · age / title / model · size) instead of the one-line row. A
@@ -445,7 +445,7 @@ export const $sidebarViewCustomized: ReadableAtom<boolean> = computed(
 
 // When true, the sessions sidebar moves to the right and the file browser +
 // preview rail move to the left — a mirror of the default layout.
-export const $panesFlipped = modeLayout.atom(LAYOUT_KEYS.flipped, () => false, Codecs.bool)
+export const $panesFlipped = layoutPersistence.atom(LAYOUT_KEYS.flipped, () => false, Codecs.bool)
 export const $isSidebarResizing = atom(false)
 export const $sessionsLimit = atom(SIDEBAR_SESSIONS_PAGE_SIZE)
 
