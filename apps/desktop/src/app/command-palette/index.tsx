@@ -101,6 +101,7 @@ import {
   CAPABILITIES_ROUTE,
   COMMAND_CENTER_ROUTE,
   CRON_ROUTE,
+  LIFE_ROUTE,
   MESSAGING_ROUTE,
   navigateToWorkspacePage,
   NEW_CHAT_ROUTE,
@@ -858,6 +859,13 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
                 }
               ]
             : []),
+          {
+            icon: Activity,
+            id: 'nav-life',
+            keywords: ['background', 'proactive', 'automations', 'approvals', 'scheduled'],
+            label: t.sidebar.nav.life,
+            run: go(LIFE_ROUTE)
+          },
           {
             action: 'nav.settings',
             icon: Settings,

@@ -103,7 +103,8 @@ action reachable by keyboard) using PULSE's canonical names and keybinds.
 ## Gaps / next parity slices
 
 - Command palette coverage for Life actions (pause/resume/emergency stop, open tab, new
-  brief) — mirrors `codex.command.*` discoverability.
+  brief) — the palette now has a "Life" destination; direct actions are next, mirroring
+  `codex.command.*` discoverability.
 - Scheduled task editor parity: notification policy, run history, run-now from Life.
 - Brain memory management parity: search/sort/filter/usage on top of the Markdown vault.
 - Onboarding role-based starter prompts for Life setup.
