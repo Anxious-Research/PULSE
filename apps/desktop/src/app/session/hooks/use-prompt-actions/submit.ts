@@ -1,6 +1,8 @@
 import type { PromptSubmitResult } from '@pulse/shared'
 import { type MutableRefObject, useCallback } from 'react'
 
+import { resolveOwnerNow } from '@/api/client'
+import { ownerCommand } from '@/app/life/owner-command'
 import { captureWorkRequest } from '@/app/life/chat'
 import { translateNow, type Translations } from '@/i18n'
 import { type ChatMessage, finalizeInterruptedMessages, textPart } from '@/lib/chat-messages'
@@ -169,7 +171,7 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
   return useCallback(
     async (rawText: string, options?: SubmitTextOptions) => {
       const usingComposerAttachments = !options?.attachments
-      const observeWork =
+      const ownerInput =
         scope === MAIN_SUBMIT_SCOPE &&
         options?.composerScope !== undefined &&
         !options.fromQueue &&
@@ -177,8 +179,7 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
         !options.displayText &&
         !options.sessionId &&
         !(options.attachments ?? scope.readAttachments()).length
-          ? captureWorkRequest(rawText.trim())
-          : undefined
+      const observeWork = ownerInput ? captureWorkRequest(rawText.trim()) : undefined
 
       // Drop undefined/null holes a session switch or draft restore can leave in
       // the attachments array (same bug class as AttachmentList #49624). Without
@@ -271,6 +272,15 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
       if (isVoicePlaybackActive()) {
         markVoicePlaybackInterrupted()
         stopVoicePlayback()
+      }
+
+      // Owner controls are local. Never submit them to a provider a second time.
+      if (ownerInput && !bubbleOverride && visibleText === rawText.trim()) {
+        const answer = await ownerCommand(visibleText, resolveOwnerNow())
+        if (answer !== null) {
+          if (answer) notify({ kind: 'info', title: 'PULSE', message: answer })
+          return true
+        }
       }
 
       // The gateway already told us this profile has no usable provider (a

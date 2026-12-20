@@ -371,3 +371,34 @@ def test_upgrade_respects_old_watch_stop_and_keeps_chat_scope(project):
     assert not life.snapshot()["notice"]
     assert auto.checked_priority("notes", ["notes", "csv"],
                                  {"direction": "CSV first", "focus": "Sort my notes"}) == "default"
+
+
+def test_verified_work_continues_inside_same_grant(project, monkeypatch):
+    monkeypatch.setattr(work, "generate", lambda *a, **kw: ("Ready", "default"))
+    for name in ("orders", "sales", "returns"):
+        (project / (name + ".json")).write_text('{"n": 1,}')
+    life.change("conversation", value="Keep working on my sales project")
+    life.change("workspace", str(project))
+    work.work_once()
+    tasks = work.read()["objectives"]
+    assert tasks[-1]["source"] == "sales.json"
+    assert tasks[-1]["selection"] == "matches your current goal"
+    assert len(tasks) == 3 and all(task["status"] == "verified" for task in tasks)
+    assert all((project / task["source"]).read_text() == '{"n": 1,}' for task in tasks)
+    life.change("pause")
+    (project / "other.json").write_text('[1,]')
+    work.work_once()
+    assert len(work.read()["objectives"]) == 3
+
+
+def test_decision_uses_only_current_project_history():
+    from agent.brain.life_workspace import prioritize
+    state = dict(care=dict(id="this", kinds=["csv", "json"]),
+                 objectives=[dict(care="other", recipe="csv", verified=1, status="verified"),
+                             dict(care="this", recipe="json", verified=1, status="verified")])
+    changes = [("csv", "orders.csv", 1), ("json", "data.json", 2)]
+    prioritize(changes, state, None)
+    assert changes[0][0] == "json"
+    state["focus"] = dict(direction="Prioritize orders")
+    prioritize(changes, state, "json")
+    assert changes[0][0] == "csv"

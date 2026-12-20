@@ -33,10 +33,16 @@ export function useLifeAlerts() {
     queryFn: runtime.presence,
     enabled: local && (arrival.isSuccess || arrival.isError),
     refetchInterval: q =>
-      q.state.data?.enabled ? (q.state.data.working || q.state.data.queued ? 8000 : 30000) : false,
+      q.state.data?.working || q.state.data?.queued ? 2500 : q.state.data?.watching ? 8000 : 20000,
     refetchIntervalInBackground: true,
     retry: false
   })
+  // The lightweight profile clock invalidates the detailed view only when work changes.
+  const revision = data?.revision
+  const { connectionId, profile } = scope
+  useEffect(() => {
+    if (local && revision) void pulseRuntime({ connectionId, profile }).refresh()
+  }, [revision, local, connectionId, profile])
   useEffect(() => {
     const event = data?.alert
     if (!local || !data?.enabled || data.paused || !event || Date.now() / 1000 - event.at > 1800) return

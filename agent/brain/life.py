@@ -95,7 +95,7 @@ def snapshot():
     for i in work["items"]:
         i.pop("context", None)
     from .life_workspace import briefing
-    home = briefing(work, intentions, jobs, facts)
+    home = briefing(work, intentions, jobs, facts, runtime["notice"], runtime["heartbeat"])
     import sys
     if sys.platform == "darwin":
         from .life_desktop import APPS
@@ -113,6 +113,9 @@ def change(action, node_id="", value=""):
     from .user_model import facts_for_scope, supersede_user_fact
 
     from . import life_objectives, life_autonomy
+    if action == "dismiss_notice":
+        from .life_attention import dismiss
+        return dismiss(node_id)
     if action == "latest_result":
         from .life_workspace import latest_result
         return latest_result(node_id)
@@ -289,16 +292,11 @@ def _runtime(state, log):
     history = log.get("history", [])
     states = [item["status"] for item in state["items"]]
     objectives = state.get("objectives", [])
-    alerts = [dict(id=i["id"], at=i["finished"], kind="message")
-              for i in state["items"] if (i["kind"] == "focus" or i.get("initiative")) and i["status"] == "review"]
-    alerts.extend(dict(id=i["id"], at=i["verified"], kind="verified")
-                  for i in objectives if i.get("verified") and i["status"] in ("verified", "watching"))
-    if approval:
-        alerts.append(dict(id=pending["id"], at=pending["expires"] - 600, kind="approval"))
-    alert = max(alerts, key=lambda a: a["at"], default=None)
-    from .life_workspace import notice
-    return dict(enabled=enabled, notice=None if paused else notice(state), checkIn=any(a["kind"] == "message" for a in alerts),
-                alert=alert if not paused and state.get("alerts") else None, heartbeat=heartbeat, objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
+    from .life_attention import select, revision
+    notice, alert = (None, None) if paused else select(state, now)
+    return dict(enabled=enabled, notice=notice, checkIn=bool(notice and notice["kind"] == "message"),
+                revision=revision(state, heartbeat["status"], notice, heartbeat.get("tick")),
+                alert=alert, heartbeat=heartbeat, objectiveIssues=sum(i["status"] == "blocked" for i in objectives),
                 verified=sum(bool(i.get("verified")) for i in objectives), paused=paused, ready=states.count("review"),
                 working=active, queued=states.count("queued"),
                 blocked=states.count("blocked"), watching=not paused and bool(desktop or state.get("care") or state.get("focus") or (state.get("project") and state["project"].get("metadata", True))

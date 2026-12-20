@@ -61,3 +61,24 @@ Memory recovery is a separate opt-in. It saves plaintext user and assistant text
 Run the desktop build and `e2e/life.spec.ts` with `PULSE_E2E_WORKSPACE=1` for a disposable project and mock inference provider. Add `PULSE_TEST_NORMAL_CHAT=1` to start from a chat request. Check setup, results and pause separately from live voice and app control.
 
 Remaining validation includes real sleep and login cycles, a seven-day unattended trial, longer-term paired learning measurements and cross-machine release verification. Project execution is restricted to the documented file recipes. Broader repository edits and arbitrary software tasks remain out of scope for these permissions. No arbitrary project shell, auto-merge, file deletion, account access or publishing is enabled by Life.
+
+## Decision and execution flow
+
+1. Chat and voice share `owner-command.ts` for local status, pause, resume, reveal and stop commands. Only whole commands from the active local owner qualify. Ordinary chat goes to the selected provider. Attachments, queued sends, hidden text and other profiles stay outside the main composer shortcut.
+2. The profile worker ranks changed files inside an existing recursive grant. Goal terms in the filename take precedence, followed by the approved priority, user feedback, recent outcomes for that operation in the same grant, and stable order. Timeline records why a task was chosen. This changes task order without expanding permissions or training model weights.
+3. A worker pass can continue to a second or third selection after verifying the preceding output. It yields between operations, checks for pause and grant changes, and stops starting additional work after two seconds. The next scheduler pass can continue the backlog. Existing power, publication and scope checks still apply.
+4. `life_attention.py` selects one event for the active profile. Approval requests outrank folder and app issues, project access requests, blocked objectives and recent outputs. Chat, Home, voice status and notifications use that decision. A dismissal is stored against the event, preserves files and cannot approve or dismiss a pending computer action. A new result gets a new identity.
+5. A lightweight status poll carries a revision. When it changes, Desktop refreshes the detailed activity view. The full view also has a periodic fallback. The gateway scheduler owns unattended checks. Closing the app does not by itself install or start the gateway.
+
+## Mac verification record
+
+| Workflow | Evidence | Limits |
+| --- | --- | --- |
+| First launch, chat and queue | Electron with an isolated local profile reached onboarding without a provider, received a test reply and exercised queue, stop and steering controls | Mock inference |
+| Activity and Brain | Opened controls, started and stopped a watch, opened project selection, paused work and navigated to the memory graph | No personal vault used |
+| Home and conversation | Animated home, Voice and Apps panels, background project chooser, real sample file output and independent Python probe, typed pause and resume, pause retained on reload | Folder picker supplied a temporary test path |
+| Background execution | Approved a function, closed Desktop, ran the scheduler worker, loaded the generated function, checked the original and reopened Desktop to verify the result | A short scheduler run on an awake Mac |
+| Project decisions | Regression tests cover three verified files, owner direction, past outcomes, isolated grants, duplicate dismissal, stale feedback and protected approvals | Supported file operations only |
+| Voice and gateway | Automated checks cover command dispatch, stale owners, wake capture, rearming, model changes and reconnect behavior | Physical microphone, live transcription and the owner's provider were not exercised |
+
+Open acceptance work includes testing authenticated app actions against disposable documents, manually reviewing every secondary screen at narrow and wide sizes, and testing sleep, login and extended unattended recovery. No claim of complete hands-free computer control follows from the isolated tests.

@@ -158,8 +158,9 @@ def _evaluate(state, care, root, now):
                if name not in active and seen.get(name) != signature]
     focus = state.get("focus", {})
     priority = focus.get("priority") if focus.get("care") == care["id"] else None
+    reasons = {}
     if care.get("tree"):
-        prioritize(changes, state, priority)
+        reasons = prioritize(changes, state, priority)
     else:
         changes.sort(key=lambda c: (c[0] != priority, care["kinds"].index(c[0]), c[1]))
     care.update(eligible=len(files), pending=len(changes))
@@ -172,7 +173,12 @@ def _evaluate(state, care, root, now):
         return "Waiting for power or disk space"
     deadline = time.monotonic() + 0.5
     for change in changes[:12 if care.get("tree") else 1]:
+        before = len(stamps)
         reason = _consider(state, care, root, now, seen, tasks, stamps, change)
+        if len(stamps) > before and change[1] in reasons:
+            task = tasks[0]
+            task["selection"] = reasons[change[1]]
+            work.log(state, f"Why {task['source']} · {task['selection']}", now)
         if not reason.endswith(" · no work needed") or time.monotonic() > deadline:
             break
     return reason
@@ -222,19 +228,26 @@ def _consider(state, care, root, now, seen, tasks, stamps, change):
     return f"Selected {name} · {result.evidence}"
 
 
-def scan(now):
+def scan(now, *, continuing=None):
     care = work.read().get("care")
-    if not care or care["next"] > now:
+    if not care or (continuing is None and care["next"] > now):
         return
     with work.edit() as state:
         care = state.get("care")
-        if not care or not work._allowed() or care["next"] > now:
+        if not care or not work._allowed():
+            return
+        if continuing is None:
+            if care["next"] > now:
+                return
+        elif (care["id"] != continuing or not care.get("tree") or
+              not care.get("pending") or care.get("issue")):
             return
         project = state.get("project")
         if not project or _scope(project) != care["scope"]:
             revoke(state)
             work.log(state, "Project changed · folder access revoked", now)
             return
+        previous = next(iter(state.get("objectives", [])), {}).get("id")
         care.pop("issue", None)
         try:
             if care.get("tree") and project["path"] == os.path.realpath(os.path.expanduser("~")):
@@ -254,6 +267,29 @@ def scan(now):
             if reason != care["reason"]:
                 work.log(state, reason, now)
         care.update(checked=now, next=now+(300 if care.get("issue") else 55), reason=reason)
+        if care.get("tree") and not care.get("issue"):
+            tasks = state.get("objectives", [])
+            if tasks and tasks[0]["id"] != previous and tasks[0].get("care") == care["id"] and tasks[0]["status"] == "queued":
+                return care["id"], tasks[0]["id"]
+
+
+def run_project_cycle(now):
+    """Continue after a checked publication, yielding promptly to other profile work."""
+    deadline = time.monotonic() + 2
+    continuing = None
+    for _ in range(3):
+        selected = scan(now, continuing=continuing)
+        if continuing and not selected:
+            break
+        objectives.advance()
+        if not selected or time.monotonic() >= deadline:
+            break
+        continuing, task_id = selected
+        state = work.read()
+        if not any(i["id"] == task_id and i.get("verified") and i["status"] == "verified"
+                   for i in state.get("objectives", [])):
+            break
+        now = int(time.time())
 
 
 def _results(state):

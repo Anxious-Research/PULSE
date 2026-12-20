@@ -131,98 +131,90 @@ def discover(root, care):
 
 
 def prioritize(changes, state, priority):
-    """Rank by direct guidance, current project goal, earlier decisions and work type."""
+    """Rank already-authorized work. A previous verification is evidence, never a grant."""
     care = state["care"]
     focus = state.get("focus", {})
-    words = set(re.findall(r"[a-z0-9]{3,}", focus.get("direction", focus.get("text", "")).lower()))
+    direction = focus.get("reply") or focus.get("direction") or focus.get("text", "")
+    words = set(re.findall(r"[a-z0-9]{3,}", direction.lower()))
     feedback = care.get("feedback", {})
-    def score(change):
+    history = {}
+    for item in state.get("objectives", []):
+        if item.get("care") != care["id"]:
+            continue
+        if item.get("status") == "blocked":
+            score = -1
+        elif item.get("verified") and item["status"] in ("verified", "watching"):
+            score = 1
+        else:
+            continue
+        history.setdefault(item["recipe"], []).append(score)
+
+    def rank(change):
         kind, name, _ = change
         terms = set(re.findall(r"[a-z0-9]{3,}", name.lower()))
-        return (kind != priority, -len(terms & words), -feedback.get(kind, 0),
-                care["kinds"].index(kind), name)
-    changes.sort(key=score)
+        learned = sum(history.get(kind, [])[:3])
+        return (-len(terms & words), kind != priority, -feedback.get(kind, 0),
+                -learned, care["kinds"].index(kind), name)
+
+    changes.sort(key=rank)
+    if not changes:
+        return {}
+    reasons = {}
+    for change in changes[:12]:
+        overlap, other, preference, learned, _, name = rank(change)
+        reasons[name] = ("matches your current goal" if overlap else
+                         "matches the selected priority" if not other else
+                         "preferred in previous feedback" if preference < 0 else
+                         "similar work was verified here" if learned < 0 else
+                         "new or changed file")
+    return reasons
 
 
-def briefing(state, intentions, jobs, facts):
-    """Surface one concrete question or a result, with an independent evidence link."""
+def briefing(state, intentions, jobs, facts, notice, heartbeat):
+    """Render the selected event without picking a competing result or stale task."""
+    event = notice or {}
+    kind = event.get("kind")
+    result = event.get("result")
     tasks = state.get("objectives", [])
-    care = state.get("care", {})
-    focus = state.get("focus", {})
-    result = max((i for i in tasks if i.get("verified") and i["status"] in ("verified", "watching")),
-                 key=lambda i: i["verified"], default=None)
-    blocked = next((i for i in tasks if i["status"] == "blocked"), None)
-    latest = next((i for i in state["items"] if i["kind"] == "focus"), None)
-    initiative = next((i for i in state["items"] if i.get("initiative") and i["status"] == "review"), None)
-    due = next((i for i in intentions if i["state"] in ("due", "overdue")), None)
-    failed = next((j for j in jobs if j.get("status") in ("error", "delivery_failed") and j.get("enabled")), None)
-    desktop = state.get("desktop", {})
-    if (desktop.get("pending") or {}).get("expires", 0) > time.time() and not desktop["pending"].get("approved"):
-        message = "Review the next action in " + desktop["app"] + "."
-    elif care.get("issue"):
-        return dict(message=care["issue"], result=None)
-    elif desktop.get("phase") == "Blocked":
-        message = desktop.get("last") or "Check app access to continue."
-    elif state.get("request") and not care and time.time()-state["request"]["at"] < 86400:
-        message = "Which project should I work on? Choose its folder so I can get started."
-    elif blocked:
-        message = f"I need your help with {blocked['source']}. {blocked['reason']}"
-    elif (latest and latest.get("status") == "review" and latest.get("output") and
-          not latest.get("answered") and not result and 0 <= time.time()-latest.get("finished", 0) < 3600):
-        message = latest["output"].split("\n", 1)[0][:180]
-    elif initiative and not focus:
-        message = initiative["output"]
-    elif due:
-        message = f"Your reminder is due. {due['text'][:200]}\nWhat should I take care of first?"
-    elif result:
-        if result["recipe"] in ("examples", "function"):
-            message = f"I built a Python helper from {result['source']}.\n{result['evidence']}."
-        else:
-            message = f"I checked {result['source']}. {result['evidence']}."
-        if result.get("lesson"):
-            message += " " + result["lesson"]
-    elif failed:
-        message = f"Your job “{failed.get('name') or 'Scheduled work'}” needs attention. Shall we look at what happened?"
-    elif care:
-        message = "I’m watching " + os.path.basename(state.get("project", {}).get("path", "")) + " for changes."
-    elif latest and latest["status"] in ("queued", "blocked") and latest.get("reason"):
-        message = latest["reason"]
-    elif focus:
-        message = "What would you like to work on?"
+    if kind == "verified":
+        item = next(i for i in tasks if i["id"] == result)
+        verb = "built a Python helper from" if item["recipe"] in ("examples", "function") else "checked"
+        message = f"I {verb} {item['source']}. {item['evidence']}."
+        if item.get("lesson"):
+            message += " " + item["lesson"]
+    elif kind == "repair":
+        message = state["care"]["issue"]
+    elif kind == "approval":
+        message = "Review the next action in " + state["desktop"]["app"] + "."
+    elif kind == "app":
+        message = state["desktop"].get("last") or event["text"]
+    elif kind == "blocked":
+        item = next(i for i in tasks if i["id"] == event["sourceId"])
+        message = f"{item['source']} · {item['reason']}"
+    elif kind == "message":
+        item = next(i for i in state["items"] if i["id"] == event["sourceId"])
+        message = (item.get("output") or event["text"]).splitlines()[0][:180]
+    elif kind == "project":
+        message = "Choose a folder to review what I can work on."
+    elif event:
+        message = event["text"]
+    elif heartbeat["status"] == "Choose a model":
+        message = "Choose which model can use context for background work."
+    elif state.get("care") and heartbeat["fresh"]:
+        message = "I’m watching " + os.path.basename(state["project"]["path"]) + " for changes."
     else:
+        due = next((i for i in intentions if i["state"] in ("due", "overdue")), None)
+        failed = next((j for j in jobs if j.get("status") in ("error", "delivery_failed") and j.get("enabled")), None)
         goal = next((f["content"] for f in facts if f["kind"] == "goal" and not f["scope"]), None)
-        message = (f"Is this still your priority? {goal[:180]}" if goal else
-                   "What can I take care of for you today?")
-    return dict(message=message, result=result["id"] if result else None)
-
-
-def notice(state):
-    alert = max((state.get(k, {}) for k in ("desktop_notice", "calendar_notice")),
-                key=lambda item: item.get("at", 0))
-    if alert and time.time() - alert["at"] < 300:
-        return dict(id=alert["id"], text=alert["text"])
-    now = time.time()
-    request = state.get("request")
-    if request and not state.get("care") and now-request["at"] < 86400:
-        return dict(id=request["id"], text="Which project should I work on?", folder=True)
-    recent = [i for i in state.get("objectives", []) if i.get("verified") and
-              i["status"] in ("verified", "watching") and 0 <= now-i["verified"] < 86400]
-    if recent:
-        item = max(recent, key=lambda i: i["verified"])
-        return dict(id=item["id"] + str(item["verified"]), result=item["id"], text="A checked result is ready")
-    events = [(i.get("finished", 0), i["id"], "PULSE has a question for you")
-              for i in state["items"] if i["kind"] == "focus" and i["status"] == "review" and not i.get("answered")]
-    events.extend((i["finished"], i["id"], "I have next steps for an upcoming commitment or failed job")
-                  for i in state["items"] if i.get("initiative") and i["status"] == "review")
-    if not events and state.get("focus"):
-        focus = state["focus"]
-        if now - focus["since"] < 1800:
-            return dict(id=focus["id"], text="I’m keeping track of this on your Mac.")
-    if events:
-        stamp, key, message = max(events)
-        if 0 <= now - stamp < 86400:
-            return dict(id=key, text=message)
-    return None
+        if due:
+            message = f"Your reminder is due. {due['text'][:200]}"
+        elif failed:
+            message = f"Your job “{failed.get('name') or 'Scheduled work'}” needs attention."
+        elif goal:
+            message = f"Is this still your priority? {goal[:180]}"
+        else:
+            message = "What can I take care of for you today?"
+    return dict(message=message, result=result)
 
 
 def conversation(text):

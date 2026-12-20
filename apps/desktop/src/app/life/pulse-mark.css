@@ -100,7 +100,7 @@
   background: radial-gradient(circle, color-mix(in srgb, var(--ui-accent) 16%, transparent), transparent 68%);
 }
 .pulse-talk .pulse-orb {
-  width: clamp(96px, 16vh, 154px);
+  width: clamp(108px, 19vh, 172px);
 }
 .pulse-talk .layer-1 {
   color: color-mix(in srgb, var(--ui-accent) 50%, #7798ff);
@@ -110,4 +110,22 @@
 }
 .pulse-talk .pulse-orb-core {
   filter: drop-shadow(0 0 5px currentColor);
+}
+
+.pulse-home h1 {
+  text-wrap: balance;
+}
+.pulse-home button {
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+@media (max-height: 640px) {
+  .pulse-home {
+    gap: 0.375rem;
+    padding-block: 0.5rem;
+  }
+  .pulse-home .pulse-talk .pulse-orb {
+    width: 78px;
+  }
 }

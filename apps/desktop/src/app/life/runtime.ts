@@ -9,7 +9,18 @@ import { queryClient } from '@/lib/query-client'
 import type { Heartbeat } from './continuity'
 
 // /brain/life is the existing wire contract. All surfaces address the same profile.
+export type Attention = {
+  id: string
+  kind: 'approval' | 'repair' | 'app' | 'project' | 'blocked' | 'verified' | 'message' | 'model' | 'update'
+  text: string
+  result?: string
+  folder?: boolean
+  section?: 'Today' | 'Projects' | 'Controls'
+}
+
 export type Presence = {
+  notice?: Attention
+  revision?: string
   enabled: boolean
   heartbeat?: Heartbeat
   paused?: boolean
@@ -38,12 +49,15 @@ export function pulseRuntime(scope: ResolvedOwner = $apiRequestScope.get()) {
       method: 'POST',
       body
     })
-    if (active() && body.action !== 'latest_result') {
+    if (!active()) throw new Error('PULSE profile changed')
+    if (result.ok === false && body.action !== 'latest_result') throw new Error('PULSE declined the change')
+    if (body.action !== 'latest_result') {
       await Promise.all([detailKey, presenceKey].map(queryKey => queryClient.invalidateQueries({ queryKey })))
     }
     return result
   }
   return {
+    refresh: () => queryClient.invalidateQueries({ queryKey: detailKey }),
     detailKey,
     presenceKey,
     command,

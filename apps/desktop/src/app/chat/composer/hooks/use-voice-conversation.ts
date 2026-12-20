@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { spokenCommand } from '@/app/life/spoken'
+import { ownerCommand } from '@/app/life/owner-command'
 import { useI18n } from '@/i18n'
 import { IncrementalSpeechSentenceBuffer } from '@/lib/speech-text'
 import { syncSttLease, VOICE_INPUT_LEASE } from '@/lib/stt-lease'
@@ -308,7 +308,7 @@ export function useVoiceConversation({
             return
           }
 
-          const answer = await spokenCommand(transcript, conversation.owner)
+          const answer = await ownerCommand(transcript, conversation.owner)
           if (!live()) return
           if (answer !== null) {
             dropSpeechSession()

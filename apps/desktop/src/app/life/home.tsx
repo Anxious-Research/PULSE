@@ -100,11 +100,11 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
       .then(setShortcut)
       .catch(() => undefined)
   }, [])
-  const { work, home, heartbeat } = data
+  const { work, home, heartbeat, notice } = data
   const project = work.project?.path
   const paused = !!data.paused || !data.enabled
   const needsModel = heartbeat?.status === 'Choose a model'
-  const repair = work.care?.issue ? work.care.id : undefined
+  const repair = notice?.kind !== 'approval' && work.care?.issue ? work.care.id : undefined
   async function updateApp(body: Record<string, string>) {
     setError('')
     try {
@@ -116,11 +116,26 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
   const hour = new Date().getHours()
   const result = work.objectives?.find(i => i.id === home?.result)
   const working = !!data.working
+  const headline =
+    notice?.kind === 'verified'
+      ? 'Your result is ready.'
+      : notice?.kind === 'project'
+        ? 'Which project?'
+        : notice?.kind === 'approval'
+          ? 'One decision for you.'
+          : notice?.kind === 'repair'
+            ? 'I need another folder.'
+            : notice?.kind === 'blocked'
+              ? 'I need your help.'
+              : notice?.kind === 'message'
+                ? 'A quick check-in.'
+                : ''
+  const section = notice?.section
   return (
     <section
       data-slot="aui_intro"
       aria-label="PULSE home"
-      className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-5 py-6 text-center"
+      className="pulse-home mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-5 py-5 text-center"
     >
       <button
         type="button"
@@ -147,7 +162,8 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
         <button
           aria-label={paused ? 'Resume' : 'Pause background work'}
           disabled={busy || heartbeat?.status === 'Stopped'}
-          className="p-1 hover:text-foreground"
+          title={paused ? 'Resume background work' : 'Pause background work'}
+          className="grid size-7 place-items-center rounded-full hover:bg-foreground/5 hover:text-foreground"
           onClick={() =>
             void act({ action: paused ? 'enable' : 'pause' }).catch(() => setError('Could not confirm the change.'))
           }
@@ -166,11 +182,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                 transcribing: 'One moment…'
               } as const
             )[phase]
-          : hour < 12
-            ? 'Good morning.'
-            : hour < 18
-              ? 'Good afternoon.'
-              : 'Good evening.'}
+          : headline || (hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.')}
       </h1>
       <p className="max-w-sm text-balance break-words text-sm leading-relaxed text-muted-foreground" aria-live="polite">
         {paused
@@ -188,20 +200,34 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           <Check size={14} /> Show verified result <ArrowUpRight size={13} />
         </Button>
       )}
+      {!paused && notice?.folder && <ProjectAccess act={act} busy={busy} path={project} />}
+      {!paused && (notice?.kind === 'blocked' || notice?.kind === 'message') && (
+        <Button size="sm" onClick={() => navigate(LIFE_ROUTE, { state: { section } })}>
+          {notice.kind === 'message' ? 'Review and reply' : 'Review project'}
+        </Button>
+      )}
       {repair && !paused && <ProjectAccess key={repair} act={act} busy={busy} replacing={repair} />}
-      {work.desktop && !panel && (
+      {work.desktop && !paused && !panel && (
         <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setPanel('Apps')}>
           {work.desktop.app} · {work.desktop.phase} ›
         </button>
       )}
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label="PULSE settings"
-        onClick={() => setPanel(needsModel ? 'Work' : 'Voice')}
-      >
-        <SlidersHorizontal size={14} /> {needsModel ? 'Choose a model' : 'Voice & access'}
-      </Button>
+      <div className="mt-2 flex items-center justify-center gap-2 rounded-full border border-foreground/10 bg-foreground/[.025] p-1">
+        {!paused && !project && !notice && !talking && (
+          <Button variant="ghost" className="rounded-full" size="sm" onClick={() => setPanel('Work')}>
+            <FolderOpen size={14} /> Work on a project
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          className="rounded-full"
+          size="sm"
+          aria-label="PULSE settings"
+          onClick={() => setPanel(needsModel ? 'Work' : 'Voice')}
+        >
+          <SlidersHorizontal size={14} /> {needsModel ? 'Choose a model' : 'Voice & access'}
+        </Button>
+      </div>
       <Dialog
         open={!!panel}
         onOpenChange={open => {

@@ -334,3 +334,37 @@ def test_missing_gateway_waits_without_attempts_then_resumes_on_selection(worker
     worker.work_once()
     item = worker.read()["items"][0]
     assert item["status"] == "review" and item["model"] == "selected-model"
+
+
+def test_one_decision_for_home_chat_and_alerts(worker):
+    import time
+    now = int(time.time())
+    with worker.edit() as state:
+        state["alerts"] = True
+        state["objectives"] = [dict(id="done", status="verified", verified=now, recipe="notes",
+                                    source="TODO.md", evidence="2 tasks", output="PULSE-a-b.txt")]
+        state["request"] = dict(id="ask", at=now, text="Review a different project")
+    first = life.snapshot()
+    assert first["notice"] == life.presence()["notice"]
+    assert first["notice"]["folder"] and not first["home"]["result"] and not first["alert"]
+    life.change("dismiss_notice", first["notice"]["id"])
+    second = life.snapshot()
+    assert second["notice"]["result"] == second["alert"]["id"] == second["home"]["result"] == "done"
+    assert second["revision"] != first["revision"]
+    with pytest.raises(ValueError):
+        life.change("dismiss_notice", first["notice"]["id"])
+    life.change("dismiss_notice", second["notice"]["id"])
+    assert life.snapshot()["notice"] is None
+    assert worker.read()["objectives"][0]["id"] == "done"
+
+
+def test_approval_cannot_be_dismissed_or_replaced_by_a_result(worker):
+    import time
+    with worker.edit() as state:
+        state["desktop"] = dict(app="Finder", phase="Review", pending=dict(id="p", expires=int(time.time()) + 60))
+        state["request"] = dict(id="ask", at=int(time.time()))
+    notice = life.presence()["notice"]
+    assert notice["kind"] == "approval"
+    with pytest.raises(ValueError):
+        life.change("dismiss_notice", notice["id"])
+    assert life.presence()["notice"] == notice

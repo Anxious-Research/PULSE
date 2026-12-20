@@ -356,8 +356,7 @@ def work_once():
     if not _allowed() or not (directory() / "work.json").exists():
         return
     now = int(time.time())
-    from .life_objectives import advance
-    from .life_autonomy import scan, reflect, checked_priority
+    from .life_autonomy import run_project_cycle, reflect, checked_priority
     from .life_mac import prepare
     from .life_agenda import run as daily_plan
     from .life_desktop import run as desktop_step
@@ -365,8 +364,7 @@ def work_once():
     daily_plan(int(time.time()))
     prepare(int(time.time()))
     now = int(time.time())
-    scan(now)
-    advance()
+    run_project_cycle(now)
     reflect(now)
     project_if_due(now)
     current = read()

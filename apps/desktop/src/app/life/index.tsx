@@ -34,7 +34,6 @@ type Draft = {
   rating?: string
 }
 export type Life = Presence & {
-  notice?: { id: string; text: string; folder?: boolean; result?: string }
   first_visit?: boolean
   home?: { message: string; result?: string; apps?: string[] }
   work: {
@@ -78,15 +77,7 @@ function useLife(live = false) {
     queryKey: runtime.detailKey,
     queryFn: () => runtime.snapshot<Life>(),
     staleTime: 15000,
-    refetchInterval: live
-      ? q =>
-          q.state.data?.working ||
-          q.state.data?.queued ||
-          q.state.data?.work?.desktop ||
-          q.state.data?.work?.focus?.reply
-            ? 8000
-            : 30000
-      : false,
+    refetchInterval: live ? q => (local && arrival.isSuccess && q.state.data?.revision ? 120000 : 30000) : false,
     retry: 2
   })
   const change = useMutation({ mutationFn: runtime.command })
@@ -183,7 +174,7 @@ export function ReturnNotice() {
 
 function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
   const navigate = useNavigate()
-  const [dismissed, setDismissed] = useState('')
+
   const { query, change } = useLife(true)
   const data = query.data
   const update = data?.notice
@@ -215,18 +206,21 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
       </div>
     )
   }
-  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update || update.id === dismissed)
-    return null
-  if (update.result) return <ChatResult id={update.result} dismiss={() => setDismissed(update.id)} />
-  if (update.folder) return <ChatAccess dismiss={() => setDismissed(update.id)} />
+  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update) return null
+  const dismiss = () => change.mutate({ action: 'dismiss_notice', id: update.id })
+  if (update.result) return <ChatResult id={update.result} dismiss={dismiss} />
+  if (update.folder) return <ChatAccess dismiss={dismiss} />
   return (
     <div className="flex items-center justify-center gap-2 px-4 py-1 text-xs text-muted-foreground">
-      <button className="flex min-w-0 items-center gap-2 hover:text-foreground" onClick={() => navigate(LIFE_ROUTE)}>
+      <button
+        className="flex min-w-0 items-center gap-2 hover:text-foreground"
+        onClick={() => navigate(LIFE_ROUTE, { state: { section: update.section } })}
+      >
         <Activity size={14} />
         <span className="truncate">{update.text}</span>
         <ArrowUpRight size={13} />
       </button>
-      <button aria-label="Dismiss activity" onClick={() => setDismissed(update.id)}>
+      <button aria-label="Dismiss activity" onClick={dismiss}>
         ×
       </button>
     </div>
@@ -294,7 +288,11 @@ function LifeView() {
   const [value, setValue] = useState('')
   const [confirm, setConfirm] = useState('')
   const location = useLocation()
-  const [tab, setTab] = useState(() => (location.state?.section === 'Projects' ? 'Projects' : 'Today'))
+  const [tab, setTab] = useState(() =>
+    ['Projects', 'Controls', 'Timeline', 'Brain'].includes(location.state?.section)
+      ? String(location.state.section)
+      : 'Today'
+  )
   const [brief, setBrief] = useState('')
   const [folder, setFolder] = useState('')
   const [pickerError, setPickerError] = useState(false)

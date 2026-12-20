@@ -2,7 +2,7 @@ import { ambientOwnerConnectionId, resolveOwnerNow, type ResolvedOwner } from '@
 import { pulseRuntime } from './runtime'
 
 // Match only whole utterances. Never interpret a model response as owner consent.
-export async function spokenCommand(text: string, owner: ResolvedOwner): Promise<string | null> {
+export async function ownerCommand(text: string, owner: ResolvedOwner): Promise<string | null> {
   const current = () => {
     const active = resolveOwnerNow()
     return owner.profile === active.profile && owner.connectionId === active.connectionId
@@ -22,13 +22,17 @@ export async function spokenCommand(text: string, owner: ResolvedOwner): Promise
       phrase
     )
       ? 'latest_result'
-      : /^(pause background work|background work rok do)$/.test(phrase)
+      : /^(?:please )?(?:(?:pause|stop) (?:all )?background work|background (?:ka )?(?:kaam|work) (?:rok do|band karo))$/.test(
+            phrase
+          )
         ? 'pause'
-        : /^(stop computer use|computer use band karo)$/.test(phrase)
-          ? 'desktop_stop'
-          : /^(?:what are you doing|kya kar rahe ho|what are you working on)$/.test(phrase)
-            ? 'status'
-            : null
+        : /^(resume background work|background work shuru karo|background kaam chalu karo)$/.test(phrase)
+          ? 'enable'
+          : /^(stop computer use|computer use band karo)$/.test(phrase)
+            ? 'desktop_stop'
+            : /^(?:what are you doing|kya kar rahe ho|what are you working on)$/.test(phrase)
+              ? 'status'
+              : null
   if (!action) return null
   try {
     const runtime = pulseRuntime(owner)
@@ -36,6 +40,7 @@ export async function spokenCommand(text: string, owner: ResolvedOwner): Promise
       const reply = await runtime.presence()
       if (!current()) return ''
       if (!reply.enabled || reply.paused) return 'Background work is paused.'
+      if (reply.notice) return reply.notice.text
       return reply.heartbeat?.fresh
         ? 'Background status. ' + reply.heartbeat.status
         : 'I cannot confirm the background worker is running.'
@@ -46,7 +51,9 @@ export async function spokenCommand(text: string, owner: ResolvedOwner): Promise
         : 'I could not find a verified result to show.'
     }
     const reply = await runtime.command({ action })
+    if (!current()) return ''
     if (!reply.ok) return 'I could not confirm that change.'
+    if (action === 'enable') return 'Background work resumed.'
     return action === 'pause' ? 'Background work paused.' : 'Background computer use stopped.'
   } catch {
     return 'I could not reach the background worker.'
