@@ -4,7 +4,13 @@ PULSE prefers Kokoro with the Hindi voice hf_alpha when it detects the Python 3.
 
 PULSE checks ~/.local/share/pulse-kokoro first and then tts/kokoro/venv in the PULSE home directory. Skip setup if you already have a working environment and weights.
 
-## One-time setup with uv
+## Automatic desktop setup
+
+On Apple Silicon, the first desktop launch after install or update starts setup in the background. Leave PULSE open with internet access. The app uses uv to create an isolated Python 3.12 environment and downloads the public Kokoro model and Hindi voice from Hugging Face. Local Whisper Tiny downloads separately. These files are stored outside the app and reused on updates.
+
+A saved provider takes priority. Selecting another voice provider skips Kokoro setup. Disabling STT or choosing a different transcription provider skips Whisper setup. Automatic setup respects security.allow_lazy_installs and HF_HUB_OFFLINE. If setup fails, the next launch retries. While Kokoro is downloading, the existing voice provider remains available.
+
+## Manual setup with uv
 
 Run these commands in Terminal with network access and a new environment directory.
 

@@ -201,6 +201,8 @@ async def _lifespan(app: "FastAPI"):
         name="statedb-eager-reconcile",
     )
     eager_reconcile_thread.start()
+    from pulse_cli import desktop_voice_setup
+    desktop_voice_setup.start()
 
     # Import pulse_cli.gateway *before* the yield: on Windows + 3.11 the
     # import holds the GIL, so run_in_executor still froze the loop 15-22s and
