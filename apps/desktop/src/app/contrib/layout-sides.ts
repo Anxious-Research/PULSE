@@ -1,7 +1,12 @@
 import { computed } from 'nanostores'
 
 import { allPaneIds } from '@/components/pane-shell/tree/model'
-import { $layoutTree, bindTreeSideVisibility, mirrorLayoutTree } from '@/components/pane-shell/tree/store'
+import {
+  $layoutTree,
+  bindTreeSideVisibility,
+  mirrorLayoutTree,
+  setTreeSideCollapsed
+} from '@/components/pane-shell/tree/store'
 import { modeLayout } from '@/store/interface-mode'
 import { $fileBrowserOpen, $panesFlipped, $sidebarOpen, setFileBrowserOpen, setSidebarOpen } from '@/store/layout'
 
@@ -53,4 +58,12 @@ export function bindLayoutSides() {
   bindTreeSideVisibility('right', $rightEdgeOpen, open =>
     ($panesFlipped.get() ? setSidebarOpen : setFileBrowserOpen)(open)
   )
+
+  // Start each return to Companion with just the conversation. Only fold the
+  // sessions column. Workspace keeps its own panel positions and running tools.
+  const quietEntry = () => {
+    if (modeLayout.mode === 'simple') setTreeSideCollapsed($panesFlipped.get() ? 'right' : 'left', true)
+  }
+  quietEntry()
+  modeLayout.onRestore(quietEntry)
 }

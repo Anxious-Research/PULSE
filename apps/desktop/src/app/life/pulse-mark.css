@@ -129,3 +129,28 @@
     width: 78px;
   }
 }
+
+.pulse-home[data-companion] .pulse-talk {
+  display: grid;
+  justify-items: center;
+  margin-bottom: clamp(6px, 2vh, 24px);
+}
+.pulse-home[data-companion] .pulse-talk::before {
+  inset: -48% -80%;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--ui-accent) 13%, transparent), transparent 69%);
+}
+.pulse-home[data-companion] .pulse-orb {
+  width: clamp(104px, 24vh, 216px);
+}
+.pulse-voice-hint {
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.pulse-talk:hover .pulse-voice-hint {
+  color: var(--ui-accent);
+}
+@media (max-height: 580px) {
+  .pulse-home[data-companion] .pulse-orb { width: 76px; }
+  .pulse-home[data-companion] .pulse-talk { margin-bottom: 0; }
+}

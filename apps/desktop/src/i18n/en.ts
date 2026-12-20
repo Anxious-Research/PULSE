@@ -790,7 +790,7 @@ export const en: Translations = {
       'view.toggleStatusbar': 'Toggle status bar',
       'view.toggleTabStrip': 'Toggle tabs',
       'view.toggleProfileRail': 'Toggle profile rail',
-      'view.toggleSimpleMode': 'Toggle Simple mode',
+      'view.toggleSimpleMode': 'Switch between Companion and Workspace',
       'view.showFiles': 'Show file browser',
       'view.showBrowser': 'Toggle browser',
       'view.toggleHud': 'Toggle HUD mode',
@@ -4980,14 +4980,14 @@ export const en: Translations = {
   interfaceMode: {
     title: 'Interface mode',
     hint: 'Changes what is shown, not what PULSE can do.',
-    sessionNote: 'Set by Simple mode. A change here lasts for this session; switch to Advanced to make it yours.',
+    sessionNote: 'Companion uses this setting for this session. Switch to Workspace to save it.',
     simple: {
-      label: 'Simple',
-      description: 'For talking to PULSE. Sidebar and chat; no terminal, file or diff panes.'
+      label: 'Companion',
+      description: 'Talk to PULSE and see decisions and results.'
     },
     advanced: {
-      label: 'Advanced',
-      description: 'For developers. Terminal, files, diffs, statusbar and layouts, as you set them.'
+      label: 'Workspace',
+      description: 'Keep this conversation open alongside files, terminal and changes.'
     }
   },
 

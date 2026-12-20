@@ -11,6 +11,8 @@ import type { Life } from './index'
 import { requestVoiceToggle } from '@/app/chat/composer/focus'
 import { $mainVoicePhase } from './voice-state'
 import { ComputerAccess, VoiceAccess } from './access'
+import { $interfaceMode } from '@/store/interface-mode'
+import { WorkspaceTools } from './workspace-tools'
 import { activityLabel } from './continuity'
 import { PulseMark } from './pulse-mark'
 import { pulseRuntime } from './runtime'
@@ -93,6 +95,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
   const [panel, setPanel] = useState<'Voice' | 'Apps' | 'Work' | null>(null)
   const [shortcut, setShortcut] = useState(false)
   const phase = useStore($mainVoicePhase)
+  const workspace = useStore($interfaceMode) === 'advanced'
   const talking = phase !== 'off'
   useEffect(() => {
     void window.pulseDesktop?.voiceShortcut
@@ -134,43 +137,51 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
   return (
     <section
       data-slot="aui_intro"
+      data-companion={!workspace ? '' : undefined}
       aria-label="PULSE home"
       className="pulse-home mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-5 py-5 text-center"
     >
-      <button
-        type="button"
-        className="pulse-talk rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
-        title={talking ? 'End voice chat' : shortcut ? 'Talk to PULSE · ⌃⌥P' : 'Talk to PULSE'}
-        aria-label={talking ? 'End voice chat' : 'Talk to PULSE'}
-        onClick={() => requestVoiceToggle('main')}
-      >
-        <PulseMark
-          busy={working || phase === 'thinking' || phase === 'speaking' || heartbeat?.status === 'Verifying'}
-          paused={paused && !talking}
-          listening={phase === 'listening'}
-        />
-      </button>
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      {workspace && !talking ? (
+        <WorkspaceTools />
+      ) : (
         <button
-          className="flex items-center gap-2 hover:text-foreground"
-          aria-label="View activity"
-          onClick={() => navigate(LIFE_ROUTE)}
+          type="button"
+          className="pulse-talk rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
+          title={talking ? 'End voice chat' : shortcut ? 'Talk to PULSE · ⌃⌥P' : 'Talk to PULSE'}
+          aria-label={talking ? 'End voice chat' : 'Talk to PULSE'}
+          onClick={() => requestVoiceToggle('main')}
         >
-          <span className="font-medium tracking-[0.18em] text-foreground">PULSE</span> ·{' '}
-          {activityLabel(heartbeat?.status)}
+          <PulseMark
+            busy={working || phase === 'thinking' || phase === 'speaking' || heartbeat?.status === 'Verifying'}
+            paused={paused && !talking}
+            listening={phase === 'listening'}
+          />
+          {!workspace && !talking && <span className="pulse-voice-hint">Tap to talk</span>}
         </button>
-        <button
-          aria-label={paused ? 'Resume' : 'Pause background work'}
-          disabled={busy || heartbeat?.status === 'Stopped'}
-          title={paused ? 'Resume background work' : 'Pause background work'}
-          className="grid size-7 place-items-center rounded-full hover:bg-foreground/5 hover:text-foreground"
-          onClick={() =>
-            void act({ action: paused ? 'enable' : 'pause' }).catch(() => setError('Could not confirm the change.'))
-          }
-        >
-          {paused ? <Play size={12} /> : <Pause size={12} />}
-        </button>
-      </div>
+      )}
+      {(workspace || working || paused || heartbeat?.status === 'Stopped') && !talking && (
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <button
+            className="flex items-center gap-2 hover:text-foreground"
+            aria-label="View activity"
+            onClick={() => navigate(LIFE_ROUTE)}
+          >
+            <span className="font-medium tracking-[0.18em] text-foreground">PULSE</span> ·{' '}
+            {activityLabel(heartbeat?.status)}
+          </button>
+          <button
+            aria-label={paused ? 'Resume' : 'Pause background work'}
+            disabled={busy || heartbeat?.status === 'Stopped'}
+            title={paused ? 'Resume background work' : 'Pause background work'}
+            className="grid size-7 place-items-center rounded-full hover:bg-foreground/5 hover:text-foreground"
+            onClick={() =>
+              void act({ action: paused ? 'enable' : 'pause' }).catch(() => setError('Could not confirm the change.'))
+            }
+          >
+            {paused ? <Play size={12} /> : <Pause size={12} />}
+          </button>
+        </div>
+      )}
       <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] leading-tight font-medium tracking-tight">
         {talking
           ? (
@@ -182,12 +193,25 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                 transcribing: 'One moment…'
               } as const
             )[phase]
-          : headline || (hour < 12 ? 'Good morning.' : hour < 18 ? 'Good afternoon.' : 'Good evening.')}
+          : headline ||
+            (workspace
+              ? 'What are we working on?'
+              : hour < 12
+                ? 'Good morning.'
+                : hour < 18
+                  ? 'Good afternoon.'
+                  : 'Good evening.')}
       </h1>
       <p className="max-w-sm text-balance break-words text-sm leading-relaxed text-muted-foreground" aria-live="polite">
-        {paused
-          ? 'Background work is paused. You can still chat with me.'
-          : home?.message || 'What can I help with today?'}
+        {talking
+          ? 'Tap the circle to end voice chat.'
+          : paused
+            ? 'Background work is paused. You can still chat with me.'
+            : notice && home?.message
+              ? home.message
+              : workspace
+                ? 'Describe a task below or open a tool to get started.'
+                : 'What’s on your mind?'}
       </p>
       {!paused && result?.output && project && /^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(result.output) && (
         <Button
@@ -212,22 +236,29 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           {work.desktop.app} · {work.desktop.phase} ›
         </button>
       )}
-      <div className="mt-2 flex items-center justify-center gap-2 rounded-full border border-foreground/10 bg-foreground/[.025] p-1">
-        {!paused && !project && !notice && !talking && (
-          <Button variant="ghost" className="rounded-full" size="sm" onClick={() => setPanel('Work')}>
-            <FolderOpen size={14} /> Work on a project
+      {!talking && (
+        <div className="flex flex-wrap items-center justify-center gap-1 text-muted-foreground">
+          {workspace && !paused && !project && !notice && !talking && (
+            <Button variant="ghost" className="rounded-full" size="sm" onClick={() => setPanel('Work')}>
+              <FolderOpen size={14} /> Add background project
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            className="rounded-full"
+            size="sm"
+            aria-label="PULSE settings"
+            onClick={() => setPanel('Voice')}
+          >
+            <SlidersHorizontal size={14} /> {workspace ? 'Voice & access' : 'Voice settings'}
           </Button>
-        )}
-        <Button
-          variant="ghost"
-          className="rounded-full"
-          size="sm"
-          aria-label="PULSE settings"
-          onClick={() => setPanel(needsModel ? 'Work' : 'Voice')}
-        >
-          <SlidersHorizontal size={14} /> {needsModel ? 'Choose a model' : 'Voice & access'}
-        </Button>
-      </div>
+          {needsModel && !paused && (
+            <Button variant="outline" size="sm" onClick={() => setPanel('Work')}>
+              Set up background work
+            </Button>
+          )}
+        </div>
+      )}
       <Dialog
         open={!!panel}
         onOpenChange={open => {
@@ -235,7 +266,9 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
         }}
       >
         <DialogContent className="max-w-md" bodyClassName="space-y-4 text-sm">
-          <DialogTitle>Voice &amp; access</DialogTitle>
+          <DialogTitle>
+            {panel === 'Work' ? 'Background work' : panel === 'Apps' ? 'Mac access' : 'Voice & access'}
+          </DialogTitle>
           <DialogDescription className="sr-only">
             Manage voice, app permissions and background projects.
           </DialogDescription>

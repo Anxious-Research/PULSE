@@ -3814,3 +3814,19 @@ html[data-hud-window] [data-slot='popover-content'] {
 [data-pane-hidden] * {
   visibility: inherit !important;
 }
+
+/* Leave space for attachments, approval prompts and multiline text to grow. */
+[data-slot='composer-dock'][data-companion] {
+  width: min(44rem, calc(100% - 1.5rem));
+  padding-bottom: clamp(12px, 4vh, 42px);
+  --composer-surface-pad-x: 0.875rem;
+  --composer-surface-pad-y: 0.75rem;
+}
+[data-companion] [data-slot='composer-surface'] {
+  border-radius: 26px;
+  box-shadow: 0 4px 22px rgb(15 28 60 / 7%), 0 1px 3px rgb(15 28 60 / 5%);
+  transition: box-shadow 160ms ease;
+}
+[data-companion] [data-slot='composer-surface']:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 22%, transparent), 0 6px 28px rgb(15 28 60 / 8%);
+}

@@ -17,7 +17,7 @@ import { formatModifierToken } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { toggleHud } from '@/store/hud'
-import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
+import { setInterfaceMode, $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
   $leftSideOpen,
@@ -224,6 +224,7 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
     },
     {
       ...TITLEBAR_FIXED_TOOLS.layout,
+      tier: 'advanced',
       className: 'group/tool',
       // Hover + held ⌘/Ctrl morphs the glyph into its reset form (see
       // LayoutGlyph) — the mod-click telegraphs itself before it happens.
@@ -322,6 +323,16 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
           <TitlebarToolButton key={tool.id} navigate={navigate} tool={tool} />
         ))}
         <Slot area="titleBar.left" />
+        {interfaceMode === 'simple' && !leftSideOpen && (
+          <button
+            type="button"
+            className="ml-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground [-webkit-app-region:no-drag]"
+            title={t.interfaceMode.advanced.description}
+            onClick={() => setInterfaceMode('advanced')}
+          >
+            {t.interfaceMode.advanced.label}
+          </button>
+        )}
         <Slot area="titleBar.center" />
       </div>
 

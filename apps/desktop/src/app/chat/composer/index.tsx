@@ -1156,7 +1156,7 @@ export function ChatBar({
       disabled={disabled}
       foldVoice={foldVoice}
       hasComposerPayload={hasComposerPayload}
-      hideModelPill={guidedChat}
+      hideModelPill={guidedChat || (!showsAdvancedChrome && !!state.model.model)}
       minimal={minimal}
       onDictate={dictate}
       onQueue={queueDraft}
@@ -1188,7 +1188,7 @@ export function ChatBar({
           hudNativeDrag && '[-webkit-app-region:no-drag]'
         )}
         contentEditable={!inputDisabled}
-        data-placeholder={placeholder}
+        data-placeholder={!showsAdvancedChrome && !disabled ? 'Message PULSE…' : placeholder}
         data-slot={RICH_INPUT_SLOT}
         dir={textDirection}
         onBeforeInput={handleEditorBeforeInput}
@@ -1311,6 +1311,7 @@ export function ChatBar({
             poppedOut ? 'fixed max-w-[calc(100vw-1.5rem)]' : 'absolute bottom-0 left-1/2 max-w-full -translate-x-1/2'
           )}
           data-popped-out={poppedOut ? '' : undefined}
+          data-companion={!showsAdvancedChrome && !poppedOut && !guidedChat && scope.target === 'main' ? '' : undefined}
           data-slot="composer-dock"
           data-thread-scrolled-up={scrolledUp ? '' : undefined}
           // Measured for the thread's bottom clearance: the dock is the box

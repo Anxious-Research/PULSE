@@ -33,7 +33,13 @@ import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { $activeConnectionId } from '@/store/connections'
 import { $cronJobs } from '@/store/cron'
 import { recordAction } from '@/store/desktop-metrics'
-import { $interfaceMode, $showsAdvancedChrome, shownInMode } from '@/store/interface-mode'
+import {
+  INTERFACE_MODES,
+  setInterfaceMode,
+  $interfaceMode,
+  $showsAdvancedChrome,
+  shownInMode
+} from '@/store/interface-mode'
 import { $bindings } from '@/store/keybinds'
 import {
   $dismissedAutoProjectIds,
@@ -258,7 +264,8 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
     label: 'Brain',
     icon: props => <Codicon name="remote-explorer" {...props} />,
     route: STARMAP_ROUTE,
-    keybindActionId: 'nav.starmap'
+    keybindActionId: 'nav.starmap',
+    tier: 'advanced'
   }
 ]
 
@@ -1612,10 +1619,34 @@ export function ChatSidebar({
       <SidebarContent className="gap-0 overflow-hidden bg-transparent px-2.5">
         <SidebarGroup className="shrink-0 p-0 pb-2 pt-[calc(var(--titlebar-height)+0.375rem)]">
           <SidebarGroupContent>
+            <div
+              role="group"
+              aria-label="PULSE view"
+              className="mb-3 flex rounded-xl border border-foreground/5 bg-foreground/[.045] p-1 [-webkit-app-region:no-drag]"
+            >
+              {INTERFACE_MODES.map(mode => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={interfaceMode === mode}
+                  title={t.interfaceMode[mode].description}
+                  onClick={() => {
+                    if (mode !== interfaceMode) setInterfaceMode(mode)
+                  }}
+                  className="min-w-0 flex-1 truncate rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                >
+                  {t.interfaceMode[mode].label}
+                </button>
+              ))}
+            </div>
             <SidebarMenu className="gap-px">
               {navItems.map(item => {
                 const navigationLabel =
-                  item.id === 'starmap' || item.id === 'life' ? item.label : (s.nav[item.id] ?? item.label)
+                  item.id === 'new-session' && !showsAdvancedChrome
+                    ? 'New chat'
+                    : item.id === 'starmap' || item.id === 'life'
+                      ? item.label
+                      : (s.nav[item.id] ?? item.label)
                 const isInteractive = Boolean(item.action) || Boolean(item.route)
 
                 const active =
@@ -1797,7 +1828,7 @@ export function ChatSidebar({
               />
             )}
 
-            {!trimmedQuery && (
+            {!trimmedQuery && (showsAdvancedChrome || pinnedSessions.length > 0) && (
               <SidebarSessionsSection
                 activeSessionId={activeSidebarSessionId}
                 // Inbox style rides whichever view is active — pinned rows
@@ -2095,12 +2126,7 @@ export function ChatSidebar({
           </div>
         )}
 
-        {!showSessionSections &&
-          (interfaceMode === 'advanced' ? (
-            <SidebarBlankState onNewProject={openProjectCreate} />
-          ) : (
-            <p className="mx-2 mt-6 border-t border-foreground/10 pt-4 text-xs text-muted-foreground">{s.noSessions}</p>
-          ))}
+        {!showSessionSections && showsAdvancedChrome && <SidebarBlankState onNewProject={openProjectCreate} />}
 
         {/* Off, the statusbar's profile dropdown (beside the gateway switcher)
             takes over — the rail is a duplicate door for bot-only setups. */}

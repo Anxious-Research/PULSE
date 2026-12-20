@@ -8,6 +8,9 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     await waitForAppReady(fixture, 60000)
     const { page } = fixture
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    if (await page.getByRole('button', { name: 'Show sidebar', exact: true }).isVisible()) {
+      await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
+    }
     await page.getByText('Activity', { exact: true }).first().click({ timeout: 10000 })
     await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     if (process.env.PULSE_E2E_LOCAL_DRAFT === '1') {
@@ -63,6 +66,9 @@ test('approve a project function, close Desktop and verify its output with the g
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    if (await page.getByRole('button', { name: 'Show sidebar', exact: true }).isVisible()) {
+      await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
+    }
     await page.getByText('Activity', { exact: true }).first().click()
     await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
@@ -98,6 +104,9 @@ test('approve a project function, close Desktop and verify its output with the g
     const reopened = await launchDesktop(buildAppEnv(sandbox))
     try {
       await waitForAppReady({ ...fixture, ...reopened }, 60000)
+      if (await reopened.page.getByRole('button', { name: 'Show sidebar', exact: true }).isVisible()) {
+        await reopened.page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
+      }
       await reopened.page.getByText('Activity', { exact: true }).first().click()
       await reopened.page.getByRole('button', { name: 'Projects', exact: true }).click()
       await expect(reopened.page.getByText(/3.3 examples passed/)).toBeVisible()
@@ -129,6 +138,9 @@ test('standing focus reaches out and accepts an owner correction locally', async
     }, project)
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
+    if (await page.getByRole('button', { name: 'Show sidebar', exact: true }).isVisible()) {
+      await page.getByRole('button', { name: 'Show sidebar', exact: true }).click()
+    }
     await page.getByText('Activity', { exact: true }).first().click()
     await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()

@@ -13,6 +13,15 @@ export async function ownerCommand(text: string, owner: ResolvedOwner): Promise<
     .replace(/[.!?।]+$/, '')
     .replace(/^(?:hey )?pulse[, ]+/, '')
   if (!current() || ambientOwnerConnectionId() !== 'local') return null
+  const workspace = /^(?:open workspace|show workspace|workspace kholo|workspace dikhao)$/.test(phrase)
+  if (workspace || /^(?:back to chat|open companion|chat par wapas|companion kholo)$/.test(phrase)) {
+    const { $interfaceMode, setInterfaceMode } = await import('@/store/interface-mode')
+    if (!current()) return ''
+    const mode = workspace ? 'advanced' : 'simple'
+    if ($interfaceMode.get() !== mode) setInterfaceMode(mode)
+    window.pulseDesktop?.voiceShortcut?.reveal()
+    return workspace ? 'Workspace open.' : 'Back in Companion.'
+  }
   if (/^(show pulse|open pulse|pulse kholo|show (?:the |my )?chat)$/.test(phrase)) {
     window.pulseDesktop?.voiceShortcut?.reveal()
     return 'Here I am.'
