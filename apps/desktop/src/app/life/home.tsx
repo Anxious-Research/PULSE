@@ -1,29 +1,41 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, FolderOpen, Pause, Play, AudioLines, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowUpRight, Check, FolderOpen, Pause, Play, SlidersHorizontal } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { LIFE_ROUTE } from '@/app/routes'
-import { $activeProjectId, $projectTree, projectRootCwd, pickProjectFolder } from '@/store/projects'
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { pickProjectFolder } from '@/store/projects'
 import type { Life } from './index'
 
 import { requestVoiceToggle } from '@/app/chat/composer/focus'
 import { $mainVoicePhase } from './voice-state'
 import { ComputerAccess, VoiceAccess } from './access'
+import { activityLabel } from './continuity'
 import { PulseMark } from './pulse-mark'
 import { pulseRuntime } from './runtime'
 
 type Action = (body: Record<string, string>) => Promise<unknown>
 
-export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean; path?: string }) {
-  const active = useStore($activeProjectId)
-  const projects = useStore($projectTree)
+export function ProjectAccess({
+  act,
+  busy,
+  path,
+  replacing,
+  done
+}: {
+  act: Action
+  busy: boolean
+  path?: string
+  replacing?: string
+  done?: () => void
+}) {
   const [folder, setFolder] = useState('')
   const [failed, setFailed] = useState(false)
   async function choose() {
     setFailed(false)
     try {
-      setFolder(path || projectRootCwd(projects.find(p => p.id === active)) || (await pickProjectFolder()) || '')
+      setFolder(path || (await pickProjectFolder()) || '')
     } catch {
       setFailed(true)
     }
@@ -34,9 +46,10 @@ export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean;
         <>
           <p className="break-all text-sm font-medium">{folder}</p>
           <p className="my-2 text-xs leading-relaxed text-muted-foreground">
-            I’ll check Markdown, Python, CSV and JSON in this folder and subfolders as files change. I can extract
-            tasks, clean data, fix syntax and build text helpers from tests. I’ll use your selected gateway model and
-            save separate results.
+            I’ll check Markdown, Python, CSV and JSON files here and in subfolders. I’ll save changes as separate files.
+            Your background model may receive project summaries and task excerpts.
+            {replacing &&
+              ' This stops work on the previous folder and clears its task list. Existing files stay in place.'}
           </p>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFolder('')}>
             Cancel
@@ -47,7 +60,12 @@ export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean;
             onClick={async () => {
               setFailed(false)
               try {
-                await act({ action: 'workspace', id: folder })
+                await act(
+                  replacing
+                    ? { action: 'replace_workspace', id: replacing, value: folder }
+                    : { action: 'workspace', id: folder }
+                )
+                done?.()
                 setFolder('')
               } catch {
                 setFailed(true)
@@ -60,10 +78,10 @@ export function ProjectAccess({ act, busy, path }: { act: Action; busy: boolean;
       ) : (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void choose()}>
           <FolderOpen size={14} />
-          Choose a project
+          {replacing ? 'Choose another folder' : 'Choose a project'}
         </Button>
       )}
-      {failed && <p role="alert">I couldn’t confirm access. Check the selected folder.</p>}
+      {failed && <p role="alert">Choose a readable project folder, not your Mac home directory.</p>}
     </div>
   )
 }
@@ -84,7 +102,17 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
   }, [])
   const { work, home, heartbeat } = data
   const project = work.project?.path
-  const paused = !data.enabled || heartbeat?.status === 'Stopped'
+  const paused = !!data.paused || !data.enabled
+  const needsModel = heartbeat?.status === 'Choose a model'
+  const repair = work.care?.issue ? work.care.id : undefined
+  async function updateApp(body: Record<string, string>) {
+    setError('')
+    try {
+      await act(body)
+    } catch {
+      setError('I couldn’t change app access. Check the selected model and Mac permissions.')
+    }
+  }
   const hour = new Date().getHours()
   const result = work.objectives?.find(i => i.id === home?.result)
   const working = !!data.working
@@ -92,11 +120,12 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
     <section
       data-slot="aui_intro"
       aria-label="PULSE home"
-      className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-4 py-4 text-center"
+      className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-5 py-6 text-center"
     >
       <button
         type="button"
         className="pulse-talk rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
+        title={talking ? 'End voice chat' : shortcut ? 'Talk to PULSE · ⌃⌥P' : 'Talk to PULSE'}
         aria-label={talking ? 'End voice chat' : 'Talk to PULSE'}
         onClick={() => requestVoiceToggle('main')}
       >
@@ -113,7 +142,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           onClick={() => navigate(LIFE_ROUTE)}
         >
           <span className="font-medium tracking-[0.18em] text-foreground">PULSE</span> ·{' '}
-          {heartbeat?.status || (paused ? 'Paused' : 'Connecting…')}
+          {activityLabel(heartbeat?.status)}
         </button>
         <button
           aria-label={paused ? 'Resume' : 'Pause background work'}
@@ -126,7 +155,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           {paused ? <Play size={12} /> : <Pause size={12} />}
         </button>
       </div>
-      <h1 className="text-3xl font-semibold tracking-tight">
+      <h1 className="text-[clamp(1.6rem,3vw,2.15rem)] leading-tight font-medium tracking-tight">
         {talking
           ? (
               {
@@ -143,47 +172,66 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
               ? 'Good afternoon.'
               : 'Good evening.'}
       </h1>
-      <p
-        className="max-h-32 max-w-md overflow-y-auto whitespace-pre-line break-words text-base leading-relaxed text-muted-foreground"
-        aria-live="polite"
-      >
+      <p className="max-w-sm text-balance break-words text-sm leading-relaxed text-muted-foreground" aria-live="polite">
         {paused
           ? 'Background work is paused. You can still chat with me.'
           : home?.message || 'What can I help with today?'}
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <button className="pulse-speak-action" onClick={() => requestVoiceToggle('main')}>
-          <AudioLines size={16} />
-          {talking ? 'End voice' : 'Talk to me'}
-          {!talking && shortcut && <kbd>⌃⌥P</kbd>}
-        </button>
-        <button className="pulse-setup-action" aria-expanded={!!panel} onClick={() => setPanel(panel ? null : 'Voice')}>
-          <SlidersHorizontal size={14} /> Access
-        </button>
-      </div>
+      {!paused && result?.output && project && /^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(result.output) && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            if (!(await pulseRuntime().reveal(result.id))) setError('I couldn’t reveal this result.')
+          }}
+        >
+          <Check size={14} /> Show verified result <ArrowUpRight size={13} />
+        </Button>
+      )}
+      {repair && !paused && <ProjectAccess key={repair} act={act} busy={busy} replacing={repair} />}
       {work.desktop && !panel && (
         <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setPanel('Apps')}>
           {work.desktop.app} · {work.desktop.phase} ›
         </button>
       )}
-      {panel && (
-        <div className="pulse-access">
-          <div className="flex items-center gap-1 pb-4">
+      <Button
+        variant="ghost"
+        size="sm"
+        aria-label="PULSE settings"
+        onClick={() => setPanel(needsModel ? 'Work' : 'Voice')}
+      >
+        <SlidersHorizontal size={14} /> {needsModel ? 'Choose a model' : 'Voice & access'}
+      </Button>
+      <Dialog
+        open={!!panel}
+        onOpenChange={open => {
+          if (!open) setPanel(null)
+        }}
+      >
+        <DialogContent className="max-w-md" bodyClassName="space-y-4 text-sm">
+          <DialogTitle>Voice &amp; access</DialogTitle>
+          <DialogDescription className="sr-only">
+            Manage voice, app permissions and background projects.
+          </DialogDescription>
+          <div className="flex gap-1 rounded-xl bg-foreground/5 p-1">
             {(['Voice', 'Apps', 'Work'] as const).map(name => (
               <button
                 key={name}
-                className="rounded-full px-3 py-1 text-xs text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground"
+                className="flex-1 rounded-lg py-1.5 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
                 aria-pressed={name === panel}
                 onClick={() => setPanel(name)}
               >
-                {name}
+                {name === 'Work' ? 'Background' : name}
               </button>
             ))}
-            <button className="ml-auto p-1" aria-label="Close access" onClick={() => setPanel(null)}>
-              <X size={14} />
-            </button>
           </div>
-          {panel === 'Voice' && <VoiceAccess />}
+          {panel === 'Voice' && shortcut && (
+            <p className="text-xs text-muted-foreground">
+              Press <kbd>⌃ ⌥ P</kbd> from any app to start or end a voice chat.
+            </p>
+          )}
+          {panel === 'Voice' && <VoiceAccess close={() => setPanel(null)} />}
+          {panel === 'Apps' && error && <p role="alert">{error}</p>}
           {panel === 'Apps' && (
             <>
               <ComputerAccess />
@@ -194,7 +242,8 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                     Choose a model for background work
                   </button>
                 )}
-                {!paused && (work.route || work.desktop) && !!home?.apps?.length && (
+                {paused && <p className="text-xs">Resume background work to start using an app.</p>}
+                {!paused && (work.route || work.desktop) && (!!home?.apps?.length || work.desktop) && (
                   <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
                     {work.desktop ? (
                       <>
@@ -220,7 +269,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                           size="sm"
                           variant="outline"
                           disabled={busy}
-                          onClick={() => void act({ action: 'desktop_stop' })}
+                          onClick={() => void updateApp({ action: 'desktop_stop' })}
                         >
                           Stop computer use
                         </Button>
@@ -234,7 +283,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                           onChange={event => setApp(event.target.value)}
                         >
                           <option value="">Choose a Mac app</option>
-                          {home.apps.map(name => (
+                          {home?.apps?.map(name => (
                             <option key={name} value={name}>
                               {name}
                             </option>
@@ -245,7 +294,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                             <Button
                               size="sm"
                               disabled={busy}
-                              onClick={() => void act({ action: 'desktop_grant', value: app })}
+                              onClick={() => void updateApp({ action: 'desktop_grant', value: app })}
                             >
                               Allow background work
                             </Button>
@@ -264,29 +313,26 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           )}
           {panel === 'Work' && (
             <div className="space-y-3">
-              <strong>While you’re away</strong>
+              <strong>Background model</strong>
               {gateway}
-              {!paused && !work.care && <ProjectAccess act={act} busy={busy} path={project} />}
+              {!paused && !work.care && (
+                <ProjectAccess act={act} busy={busy} path={project} done={() => setPanel(null)} />
+              )}
               {work.care && (
-                <button className="block underline" onClick={() => navigate(LIFE_ROUTE)}>
+                <button
+                  className="block underline"
+                  onClick={() => {
+                    setPanel(null)
+                    navigate(LIFE_ROUTE, { state: { section: 'Projects' } })
+                  }}
+                >
                   Review project access
                 </button>
               )}
             </div>
           )}
-        </div>
-      )}
-      {!paused && result?.output && project && /^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(result.output) && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={async () => {
-            if (!(await pulseRuntime().reveal(result.id))) setError('I couldn’t reveal this result.')
-          }}
-        >
-          <Check size={14} /> Show verified result <ArrowUpRight size={13} />
-        </Button>
-      )}
+        </DialogContent>
+      </Dialog>
       {error && (
         <p role="alert" className="text-sm">
           {error}

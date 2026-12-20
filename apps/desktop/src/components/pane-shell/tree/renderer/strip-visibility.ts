@@ -103,6 +103,7 @@ export function resolveTabStripVisible(zone: StripZone): boolean {
 export function tabStripVisibleForZone(zone: {
   /** The zone's ACTIVE pane. */
   active: string
+  simple?: boolean
   isCollapsePane: (id: string) => boolean
   /** The zone's own choice, before the app default applies. */
   mode: TabStripMode | undefined
@@ -110,9 +111,19 @@ export function tabStripVisibleForZone(zone: {
   /** Panes currently rendered as chips. */
   shown: readonly string[]
 }): boolean {
+  const mode = effectiveTabStripMode(zone.mode)
+  // A single main chat has New Chat in the sidebar. Restore the strip for a
+  // second tab, a tool, an activated bot or an explicit preference.
+  if (
+    zone.simple &&
+    !mode &&
+    ((zone.active === 'workspace' && zone.shown.length === 1) ||
+      (zone.active === 'sessions' && zone.shown.every(id => id === 'sessions' || id === 'pulse-bots:pane')))
+  )
+    return false
   return resolveTabStripVisible({
     headerVeto: paneChrome(zone.paneFor(zone.active)).headerVeto,
-    mode: effectiveTabStripMode(zone.mode),
+    mode,
     shown: zone.shown.map(id => {
       const chrome = paneChrome(zone.paneFor(id))
 

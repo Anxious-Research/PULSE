@@ -1,4 +1,6 @@
 import { useStore } from '@nanostores/react'
+import { useNavigate } from 'react-router'
+import { SETTINGS_ROUTE } from '@/app/routes'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { $apiRequestScope } from '@/api/client'
@@ -10,8 +12,14 @@ import { ToolsetConfigPanel } from '@/app/settings/toolset-config-panel'
 import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 
-export function VoiceAccess() {
+export function VoiceAccess({ close }: { close: () => void }) {
+  const navigate = useNavigate()
+  const configure = () => {
+    close()
+    navigate(SETTINGS_ROUTE + '?tab=config:voice&page=transcription')
+  }
   const wake = useStore($wakeWord)
+  const setup = /speech.to.text|transcription|\bstt\b/i.test(wake.notice)
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-4">
@@ -23,16 +31,26 @@ export function VoiceAccess() {
               : 'Listen for a wake phrase while PULSE runs in the background.'}
           </p>
         </div>
-        <Button variant="outline" size="sm" disabled={wake.pending} onClick={() => void toggleWakeWord()}>
-          {wake.listening || wake.enabled ? 'Turn off' : 'Enable'}
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={wake.pending}
+          onClick={() => (setup && !wake.enabled ? configure() : void toggleWakeWord())}
+        >
+          {wake.listening || wake.enabled ? 'Turn off' : setup ? 'Set up voice' : 'Enable'}
         </Button>
       </div>
       {wake.notice && (
         <p role="status" className="text-xs">
-          {wake.notice}
+          {setup ? 'Choose a speech recognition provider to start using voice.' : wake.notice}
         </p>
       )}
-      <MinimizeToTraySetting />
+      {(!setup || wake.enabled) && (
+        <button className="text-xs underline underline-offset-4" onClick={configure}>
+          Speech recognition settings
+        </button>
+      )}
+      <MinimizeToTraySetting compact />
       <p className="text-xs text-muted-foreground">
         Try “What are you working on?”, “Show my latest result” or “Pause background work”. Say “stop” to end voice
         chat.

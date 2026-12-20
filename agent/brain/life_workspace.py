@@ -38,13 +38,25 @@ def arrive():
     return {"ok": True}
 
 
-def connect(path):
+def connect(path, replacing=""):
     """One explicit folder grant, distinct from old nonrecursive grants."""
     from .life_autonomy import _scope
     now = int(time.time())
     project = approve(path)
+    if os.path.realpath(os.path.expanduser("~")) == project["path"]:
+        raise ValueError("Select one project inside your home folder")
     with work.edit() as state:
-        if not work._allowed() or state.get("care"):
+        if not work._allowed():
+            raise ValueError("Resume background work first")
+        if replacing:
+            from .life_autonomy import revoke
+            current = state.get("care", {})
+            if current.get("id") != replacing or not current.get("issue"):
+                raise ValueError("Folder status changed. Review it again")
+            revoke(state)
+            state.pop("project", None)
+            state.pop("objectives", None)
+        if state.get("care"):
             raise ValueError("Review active work first")
         existing = state.get("project")
         if existing and _scope(existing) != _scope(project):
@@ -66,7 +78,7 @@ def connect(path):
             if request:
                 state["focus"]["direction"] = request["text"]
         work.log(state, "Project approved including subfolders", now)
-    return {"ok": True}
+    return {"ok": True, "wake": True}
 
 
 def discover(root, care):
@@ -144,12 +156,20 @@ def briefing(state, intentions, jobs, facts):
     initiative = next((i for i in state["items"] if i.get("initiative") and i["status"] == "review"), None)
     due = next((i for i in intentions if i["state"] in ("due", "overdue")), None)
     failed = next((j for j in jobs if j.get("status") in ("error", "delivery_failed") and j.get("enabled")), None)
-    if state.get("request") and not care and time.time()-state["request"]["at"] < 86400:
+    desktop = state.get("desktop", {})
+    if (desktop.get("pending") or {}).get("expires", 0) > time.time() and not desktop["pending"].get("approved"):
+        message = "Review the next action in " + desktop["app"] + "."
+    elif care.get("issue"):
+        return dict(message=care["issue"], result=None)
+    elif desktop.get("phase") == "Blocked":
+        message = desktop.get("last") or "Check app access to continue."
+    elif state.get("request") and not care and time.time()-state["request"]["at"] < 86400:
         message = "Which project should I work on? Choose its folder so I can get started."
     elif blocked:
         message = f"I need your help with {blocked['source']}. {blocked['reason']}"
-    elif latest and latest.get("output") and not latest.get("answered") and not result:
-        message = latest["output"]
+    elif (latest and latest.get("status") == "review" and latest.get("output") and
+          not latest.get("answered") and not result and 0 <= time.time()-latest.get("finished", 0) < 3600):
+        message = latest["output"].split("\n", 1)[0][:180]
     elif initiative and not focus:
         message = initiative["output"]
     elif due:
@@ -164,11 +184,11 @@ def briefing(state, intentions, jobs, facts):
     elif failed:
         message = f"Your job “{failed.get('name') or 'Scheduled work'}” needs attention. Shall we look at what happened?"
     elif care:
-        message = care.get("overview", "") + "\n" + care["reason"]
-    elif latest and latest.get("reason"):
+        message = "I’m watching " + os.path.basename(state.get("project", {}).get("path", "")) + " for changes."
+    elif latest and latest["status"] in ("queued", "blocked") and latest.get("reason"):
         message = latest["reason"]
     elif focus:
-        message = "I’m keeping this in view. " + focus["text"]
+        message = "What would you like to work on?"
     else:
         goal = next((f["content"] for f in facts if f["kind"] == "goal" and not f["scope"]), None)
         message = (f"Is this still your priority? {goal[:180]}" if goal else

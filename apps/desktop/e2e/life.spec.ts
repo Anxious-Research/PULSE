@@ -9,8 +9,9 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
     const { page } = fixture
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.getByText('Activity', { exact: true }).first().click({ timeout: 10000 })
-    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
+    await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     if (process.env.PULSE_E2E_LOCAL_DRAFT === '1') {
+      await page.locator('summary').filter({ hasText: 'Drafts' }).click()
       await button('New brief').click()
       const model = process.env.PULSE_E2E_LIFE_MODEL
       if (model) await page.getByLabel('Local Ollama model').selectOption(model)
@@ -25,16 +26,17 @@ test('Life uses the active PULSE profile and preserves the graph', async () => {
       await button('Useful').click()
       await expect(button('Useful')).not.toBeVisible()
     }
+    if (process.env.ACTIVITY_SHOT) await page.screenshot({ path: process.env.ACTIVITY_SHOT, scale: 'css' })
     await button('Controls').click()
     await button('Watch until stopped').click()
     await button('Stop watching').click()
     await button('Projects').click()
     await expect(button('Choose folder')).toBeVisible()
-    await button('Pause Life').click()
-    await expect(button('Resume Life')).toBeVisible()
-    await button('Brain').click()
+    await button('Pause work').click()
+    await expect(button('Resume work')).toBeVisible()
+    await page.getByRole('navigation', { name: 'Activity sections' }).getByRole('button', { name: 'Brain' }).click()
     await button('Open memory graph').click()
-    await expect(button('Resume Life')).not.toBeVisible()
+    await expect(button('Resume work')).not.toBeVisible()
   } finally {
     await fixture.cleanup()
   }
@@ -62,7 +64,7 @@ test('approve a project function, close Desktop and verify its output with the g
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.getByText('Activity', { exact: true }).first().click()
-    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
+    await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
     await button('Use folder').click()
@@ -128,7 +130,7 @@ test('standing focus reaches out and accepts an owner correction locally', async
     await waitForAppReady(fixture, 60000)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await page.getByText('Activity', { exact: true }).first().click()
-    await expect(button('Pause Life')).toBeVisible({ timeout: 15000 })
+    await expect(button('Pause work')).toBeVisible({ timeout: 15000 })
     await button('Projects').click()
     await button('Choose folder').click()
     await button('Use folder').click()
@@ -153,7 +155,7 @@ test('standing focus reaches out and accepts an owner correction locally', async
     await button('Reply').click()
     await expect(page.getByText('Earlier check-ins')).toBeVisible({ timeout: 115000 })
     await expect(page.getByLabel('Reply to PULSE')).toBeVisible({ timeout: 115000 })
-    await button('Brain').click()
+    await page.getByRole('navigation', { name: 'Activity sections' }).getByRole('button', { name: 'Brain' }).click()
     await expect(page.getByText('I prefer short testing updates in English.', { exact: true })).toBeVisible()
     await button('Projects').click()
     await button('Stop automatic work').click()
@@ -186,7 +188,7 @@ test('PULSE home starts the conversation and delivers tested code without openin
     }, project)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     try {
-      await expect(button('Choose a project')).toBeVisible({ timeout: 45000 })
+      await expect(button('PULSE settings')).toBeVisible({ timeout: 45000 })
     } catch (error) {
       console.log(
         'first open',
@@ -195,13 +197,15 @@ test('PULSE home starts the conversation and delivers tested code without openin
       )
       throw error
     }
+    await expect(button('Pause background work')).toBeVisible({ timeout: 20000 })
+    await expect(page.getByRole('tab', { name: 'Bots' })).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     const orb = page.locator('.pulse-orb:visible').first()
     await expect(orb).toBeVisible()
     const rotation = () => orb.locator('.layer-0').evaluate(el => getComputedStyle(el).transform)
     const initial = await rotation()
     await expect.poll(rotation).not.toBe(initial)
-    if (process.env.HOME_SHOT) await page.screenshot({ path: process.env.HOME_SHOT })
+    if (process.env.HOME_SHOT) await page.screenshot({ path: process.env.HOME_SHOT, scale: 'css' })
     const inChat = process.env.PULSE_TEST_NORMAL_CHAT === '1'
     if (inChat) {
       const composer = page.locator('[contenteditable="true"]').first()
@@ -209,6 +213,20 @@ test('PULSE home starts the conversation and delivers tested code without openin
       await composer.type('Keep working on my project in the background and build helpers from tests.')
       await page.keyboard.press('Enter')
       await expect(page.getByText('Which project should I work on?', { exact: true })).toBeVisible({ timeout: 45000 })
+    }
+    if (!inChat) {
+      await button('PULSE settings').click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(page.getByText('Hands-free voice')).toBeVisible()
+      if (process.env.VOICE_SHOT) await page.screenshot({ path: process.env.VOICE_SHOT, scale: 'css' })
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toBeHidden()
+      await button('PULSE settings').click()
+      await button('Apps').click()
+      await expect(page.getByText('Use this Mac in chat')).toBeVisible()
+      await button('Background').click()
+      await expect(button('Choose a project')).toBeVisible()
+      if (process.env.BACKGROUND_SHOT) await page.screenshot({ path: process.env.BACKGROUND_SHOT, scale: 'css' })
     }
     await button('Choose a project').click()
     await expect(button('Work on this project')).toBeVisible()
@@ -227,7 +245,7 @@ test('PULSE home starts the conversation and delivers tested code without openin
     ).toBe('iced-coffee')
     if (inChat) {
       await expect(page.getByText(/tests\/test_slug.py.*3\/3/)).toBeVisible()
-      if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT })
+      if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT, scale: 'css' })
       await page.keyboard.press('Meta+n')
       await expect(orb).toBeVisible({ timeout: 15000 })
       await expect(page.getByLabel('PULSE home')).toContainText('3/3')
@@ -236,9 +254,12 @@ test('PULSE home starts the conversation and delivers tested code without openin
     }
     await expect(page.getByLabel('PULSE home')).toContainText('3/3')
     await expect(page.getByLabel('PULSE home').locator('input, textarea')).toHaveCount(0)
-    if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT })
+    if (process.env.WORK_SHOT) await page.screenshot({ path: process.env.WORK_SHOT, scale: 'css' })
     await button('Pause background work').click()
     await expect(button('Resume')).toBeVisible()
+    await page.reload()
+    await waitForAppReady(fixture, 60000)
+    await expect(button('Resume')).toBeVisible({ timeout: 15000 })
     expect(existsSync(join(sandbox.pulseHome, 'life', 'enabled'))).toBe(false)
   } finally {
     await fixture.cleanup()

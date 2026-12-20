@@ -59,6 +59,7 @@ def worker(vault, monkeypatch):
     monkeypatch.setattr(session, "get_write_vault", lambda: vault)
     monkeypatch.setattr(w, "generate", lambda model, text, method: "Draft " + text)
     life.change("enable")
+    life.change("life_route", "custom:fixture", "Gateway")
     return w
 
 
@@ -195,9 +196,8 @@ def test_memory_write_context_is_bound_per_turn(tmp_path, monkeypatch):
 
 def test_malformed_local_output_not_accepted(monkeypatch):
     from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"unfinished"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    responses = iter([{"done": True, "message": {"content": '{"draft":"unfinished"}'}}])
+    monkeypatch.setattr("agent.brain.life_gateway.complete", lambda body: next(responses))
     with pytest.raises(KeyError):
         w.generate(w.MODELS[0], "example", "brief")
 
@@ -257,26 +257,80 @@ def test_watch_across_days_and_stop_while_paused(worker, monkeypatch):
 
 def test_offline_only_brief_rejects_download(monkeypatch):
     from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"2. Download the app.","verify":"Start it."}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    responses = iter([{"done": True, "message": {"content": '{"draft":"2. Download the app.","verify":"Start it."}'}}])
+    monkeypatch.setattr("agent.brain.life_gateway.complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="offline"):
         w.generate(w.MODELS[0], "Offline launch", "brief")
 
 
 def test_draft_rejects_unrequested_build_tools(monkeypatch):
     from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"Use xcrun","verify":"Run xcodebuild"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    responses = iter([{"done": True, "message": {"content": '{"draft":"Use xcrun","verify":"Run xcodebuild"}'}}])
+    monkeypatch.setattr("agent.brain.life_gateway.complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="unrequested tools"):
         w.generate(w.MODELS[0], "Check app launch", "brief")
 
 
 def test_draft_rejects_unrequested_command(monkeypatch):
     from agent.brain import life_work as w
-    responses = iter([{"models": [{"name": w.MODELS[0]}]},
-                      {"done": True, "message": {"content": '{"draft":"Execute ./App.app","verify":"check logs"}'}}])
-    monkeypatch.setattr(w, "_ollama", lambda *args: next(responses))
+    responses = iter([{"done": True, "message": {"content": '{"draft":"Execute ./App.app","verify":"check logs"}'}}])
+    monkeypatch.setattr("agent.brain.life_gateway.complete", lambda body: next(responses))
     with pytest.raises(ValueError, match="shell command"):
         w.generate(w.MODELS[0], "Check app launch", "brief")
+
+
+def test_home_directory_is_not_a_project_and_can_be_replaced(worker, monkeypatch, tmp_path):
+    from agent.brain import life_autonomy, life_project
+    fake_home = tmp_path / "owner"
+    folder = fake_home / "client"
+    folder.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(fake_home))
+    with pytest.raises(ValueError, match="project"):
+        life.change("workspace", str(fake_home))
+    project = life_project.approve(str(fake_home))
+    with worker.edit() as state:
+        state["project"] = dict(project, ok=True, metadata=False)
+        state["care"] = dict(tree=True, next=0, reason="", id="old", scope=life_autonomy._scope(project))
+    life_autonomy.scan(1000)
+    snapshot = life.snapshot()
+    assert "home folder" in snapshot["home"]["message"]
+    assert snapshot["heartbeat"]["status"] == life.presence()["heartbeat"]["status"] == "Project needs attention"
+    with pytest.raises(ValueError):
+        life.change("replace_workspace", "wrong", str(folder))
+    assert worker.read()["project"]["path"] == str(fake_home)
+    life.change("replace_workspace", "old", str(folder))
+    assert worker.read()["project"]["path"] == str(folder)
+    assert not life.presence()["projectIssue"]
+
+
+def test_provider_exception_leaves_recoverable_task(worker, monkeypatch):
+    def offline(*args, **kwargs):
+        raise RuntimeError("private information")
+    monkeypatch.setattr(worker, "generate", offline)
+    life.change("assign", worker.MODELS[0], "draft this")
+    worker.work_once()
+    item = worker.read()["items"][0]
+    assert item["status"] == "blocked" and "private" not in item["reason"]
+    life.change("retry", item["id"])
+    assert worker.read()["items"][0]["status"] == "queued"
+
+
+def test_stopping_reminder_watch_preserves_desktop(worker):
+    with worker.edit() as state:
+        state["desktop"] = {"app": "Finder", "id": "scope"}
+    life.change("unwatch")
+    assert worker.read()["desktop"]["id"] == "scope"
+
+
+def test_missing_gateway_waits_without_attempts_then_resumes_on_selection(worker):
+    life.change("life_route", value="__disconnect__")
+    life.change("assign", "Gateway", "Draft my update")
+    worker.work_once()
+    state = worker.read()
+    assert state["items"][0]["status"] == "blocked"
+    assert state["items"][0]["attempts"] == 0 and not state["calls"]
+    assert life.presence()["heartbeat"]["status"] == "Choose a model"
+    life.change("life_route", "custom:fixture", "selected-model")
+    worker.work_once()
+    item = worker.read()["items"][0]
+    assert item["status"] == "review" and item["model"] == "selected-model"

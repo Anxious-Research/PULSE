@@ -131,6 +131,9 @@ def change(action, node_id="", value=""):
     if action == "conversation":
         from .life_workspace import conversation
         return conversation(value)
+    if action == "replace_workspace":
+        from .life_workspace import connect
+        return connect(value, replacing=node_id)
     if action in ("arrive", "workspace"):
         from .life_workspace import arrive, connect
         return arrive() if action == "arrive" else connect(node_id)
@@ -271,8 +274,17 @@ def _runtime(state, log):
     desktop = state.get("desktop") or {}
     pending = desktop.get("pending") or {}
     approval = not paused and pending.get("expires", 0) > now and not pending.get("approved")
-    if approval:
-        heartbeat["status"] = "Needs approval"
+    issue = (state.get("care") or {}).get("issue")
+    if not paused:
+        if approval:
+            heartbeat["status"] = "Needs approval"
+        elif issue:
+            heartbeat["status"] = "Project needs attention"
+        elif desktop.get("phase") == "Blocked":
+            heartbeat["status"] = "App needs attention"
+        elif not state.get("route") and (desktop or state.get("focus") or any(
+                item["status"] in ("queued", "blocked") for item in state["items"])):
+            heartbeat["status"] = "Choose a model"
     active = not paused and heartbeat["status"] in ("Thinking", "Verifying", "Observing", "Acting", "Continuing")
     history = log.get("history", [])
     states = [item["status"] for item in state["items"]]
@@ -292,5 +304,5 @@ def _runtime(state, log):
                 blocked=states.count("blocked"), watching=not paused and bool(desktop or state.get("care") or state.get("focus") or (state.get("project") and state["project"].get("metadata", True))
                               or any(i["status"] == "watching" for i in objectives)
                               or state.get("continuous") or state["watch"] > now),
-                projectIssue=bool(state.get("project") and not state["project"]["ok"]),
+                projectIssue=bool(issue or (state.get("project") and not state["project"].get("ok", True))),
                 last=history[0]["summary"] if history else None)

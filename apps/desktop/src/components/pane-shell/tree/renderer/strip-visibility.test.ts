@@ -128,6 +128,23 @@ describe('tabStripVisibleForZone', () => {
 
   afterEach(() => setTabStripDefault('auto'))
 
+  it('drops redundant strips in Simple and restores switching when needed', () => {
+    const strip = (active: string, shown: string[], mode?: 'always') =>
+      tabStripVisibleForZone({
+        active,
+        shown,
+        simple: true,
+        mode,
+        paneFor: id => contributions[id],
+        isCollapsePane: () => false
+      })
+    expect(strip('workspace', ['workspace'])).toBe(false)
+    expect(strip('workspace', ['workspace'], 'always')).toBe(true)
+    expect(strip('workspace', ['workspace', 'tile:a'])).toBe(true)
+    expect(strip('sessions', ['sessions', 'pulse-bots:pane'])).toBe(false)
+    expect(strip('pulse-bots:pane', ['sessions', 'pulse-bots:pane'])).toBe(true)
+  })
+
   it('reads placement, uncloseable and collapse off the contributions', () => {
     expect(visible(['workspace'])).toBe(true)
     expect(visible(['workspace'], 'never')).toBe(true)

@@ -41,7 +41,8 @@ export const INTERFACE_MODES: readonly InterfaceMode[] = ['simple', 'advanced']
 
 export const DEFAULT_INTERFACE_MODE: InterfaceMode = 'simple'
 
-const INTERFACE_MODE_STORAGE_KEY = 'pulse.desktop.interfaceMode.v1'
+// Start the conversation-first release in Simple. Advanced keeps its separate workspace.
+const INTERFACE_MODE_STORAGE_KEY = 'pulse.desktop.interfaceMode.v2'
 
 // Simple is the default. Keep an explicit Advanced selection across launches.
 const modeCodec: Codec<InterfaceMode> = {

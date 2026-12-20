@@ -8,7 +8,7 @@
 import { atom } from 'nanostores'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const MODE_KEY = 'pulse.desktop.interfaceMode.v1'
+const MODE_KEY = 'pulse.desktop.interfaceMode.v2'
 
 const loadStore = () => import('./interface-mode')
 
@@ -19,6 +19,7 @@ describe('interface mode persistence', () => {
   })
 
   it('defaults to Simple and preserves a deliberate Advanced choice', async () => {
+    window.localStorage.setItem('pulse.desktop.interfaceMode.v1', 'advanced')
     const first = await loadStore()
     expect(first.$interfaceMode.get()).toBe('simple')
     first.setInterfaceMode('advanced')

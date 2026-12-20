@@ -9,6 +9,7 @@ import { Ear, EarOff, iconSize, Layers3, Loader2, Square } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { $hudMode, closeHud, resetHudLayout } from '@/store/hud'
+import { $showsAdvancedChrome } from '@/store/interface-mode'
 import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 
 import { ACTIVE_ICON_BTN, GHOST_ICON_BTN, PRIMARY_ICON_BTN } from './control-classes'
@@ -73,6 +74,7 @@ export function ComposerControls({
   const { t } = useI18n()
   const c = t.composer
   const hudMode = useStore($hudMode)
+  const simple = !useStore($showsAdvancedChrome) && !hudMode
 
   if (conversation.active) {
     return <ConversationPill {...conversation} disabled={disabled} />
@@ -89,10 +91,11 @@ export function ComposerControls({
   // same reason — same controls, same state, different budget. Below that
   // even the menu goes: at `minimal` the row is the send button and nothing
   // else, which is the one thing that must survive every width.
-  const foldedVoice = hudMode || foldVoice
+  const foldedVoice = simple || hudMode || foldVoice
 
   const voiceControls = foldedVoice ? (
     <VoiceMenu
+      compact={simple && showVoicePrimary}
       autoSpeak={autoSpeak}
       disabled={disabled}
       onDictate={onDictate}
@@ -120,10 +123,10 @@ export function ComposerControls({
           {hideModelPill ? null : (
             <>
               <ModelPill compact={compactModelPill} disabled={disabled} model={state.model} />
-              {compactModelPill ? null : <ReasoningPill disabled={disabled} model={state.model} />}
+              {compactModelPill || simple ? null : <ReasoningPill disabled={disabled} model={state.model} />}
             </>
           )}
-          {voiceControls}
+          {!simple || !showVoicePrimary ? voiceControls : null}
         </>
       )}
       {showQueueButton ? (
@@ -142,7 +145,12 @@ export function ComposerControls({
         </Tip>
       ) : null}
       {showVoicePrimary ? (
-        <StartVoiceButton disabled={disabled} label={c.startVoice} onStart={conversation.onStart} />
+        <StartVoiceButton
+          menu={simple && !minimal ? voiceControls : undefined}
+          disabled={disabled}
+          label={c.startVoice}
+          onStart={conversation.onStart}
+        />
       ) : (
         <Tip
           label={

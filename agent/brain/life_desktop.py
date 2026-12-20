@@ -128,7 +128,7 @@ def decide(job, labels, buttons):
         live["phase"] = "Thinking"
     from .life_gateway import complete
     if not state.get("route"):
-        raise Blocked("Choose a model under Access → Work")
+        raise Blocked("Choose a background model in Voice & access → Background")
     fields = {"action": {"type": "string", "enum": ["up", "down", "save", "wait", "ask", *buttons, *life_inputs.EDIT]},
               "value": {"type": "string"}, "destination": {"type": "integer"},
               "finding": {"type": "string"}, "evidence": {"type": "integer"}}

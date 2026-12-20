@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Activity, ArrowUpRight, Check, CirclePause, Feather, Play, RefreshCw } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 
 import { $currentModel, $currentProvider } from '@/store/session'
 import { pickProjectFolder } from '@/store/projects'
@@ -12,8 +12,9 @@ import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Panel } from '@/app/overlays/panel'
 import { Button } from '@/components/ui/button'
 
-import { type Focus, type Care, Today, FolderCare } from './continuity'
+import { activityLabel, type Focus, type Care, Today, FolderCare } from './continuity'
 import { pulseRuntime, type Presence } from './runtime'
+import { useLifeArrival } from './alerts'
 import { Home, ProjectAccess } from './home'
 import { type Objective, Objectives } from './objectives'
 
@@ -71,9 +72,9 @@ export type Life = Presence & {
 }
 
 function useLife(live = false) {
-  const scope = useStore($apiRequestScope)
-  const runtime = pulseRuntime(scope)
+  const { runtime, local, arrival } = useLifeArrival()
   const query = useQuery({
+    enabled: !local || !arrival.isPending,
     queryKey: runtime.detailKey,
     queryFn: () => runtime.snapshot<Life>(),
     staleTime: 15000,
@@ -119,12 +120,14 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
   const provider = useStore($currentProvider)
   const model = useStore($currentModel)
   const route = data.work.route
-  const same = route && (!model || model === route.model) && (!provider || provider === route.provider)
+  const providerName = (value: string) => value.replace(/^custom:/, '')
+  const same =
+    route && (!model || model === route.model) && (!provider || providerName(provider) === providerName(route.provider))
   return (
     <div className="mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs text-muted-foreground">
       {route && (
-        <span>
-          PULSE · {route.provider} / {route.model}
+        <span className="min-w-0 break-all">
+          {providerName(route.provider)} / {route.model}
         </span>
       )}
       {route && (
@@ -146,7 +149,7 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
             disabled={change.isPending}
             onClick={() => change.mutate({ action: 'life_route', id: provider || '', value: model || '' })}
           >
-            Use {provider ? provider + ' / ' : ''}
+            Use {provider ? providerName(provider) + ' / ' : ''}
             {model || 'gateway default'}
           </Button>
         </>
@@ -290,7 +293,8 @@ function LifeView() {
   const [editing, setEditing] = useState('')
   const [value, setValue] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [tab, setTab] = useState('Today')
+  const location = useLocation()
+  const [tab, setTab] = useState(() => (location.state?.section === 'Projects' ? 'Projects' : 'Today'))
   const [brief, setBrief] = useState('')
   const [folder, setFolder] = useState('')
   const [pickerError, setPickerError] = useState(false)
@@ -314,7 +318,7 @@ function LifeView() {
   const drafts = work.items.filter(i => i.kind !== 'focus')
   const local = ambientOwnerConnectionId() === 'local'
   const submit = (action: string, id = '', value = '') => change.mutateAsync({ action, id, value })
-  const state = enabled ? data.heartbeat?.status || 'Waiting' : 'Paused'
+  const state = enabled ? activityLabel(data.heartbeat?.status) : 'Paused'
   const send = (action: string, id = '', value = '') => change.mutate({ action, id, value })
   const tabs = ['Today', 'Projects', 'Brain', 'Timeline', 'Controls']
   return (
@@ -332,20 +336,21 @@ function LifeView() {
           {enabled ? 'Pause work' : 'Resume work'}
         </Button>
       </header>
-      {tab === 'Controls' && <GatewayAccess data={data} change={change} />}
+
       {work.desktop?.pending && local && <LocalNotice approvalOnly />}
-      <nav className="flex gap-5 overflow-x-auto border-b border-current/10">
+      <nav aria-label="Activity sections" className="flex gap-1 overflow-x-auto rounded-xl bg-foreground/5 p-1">
         {tabs.map(t => (
           <button
             key={t}
             className={
-              'shrink-0 border-b-2 pb-2 text-sm ' +
-              (tab === t
-                ? 'border-current font-medium'
-                : 'border-transparent text-muted-foreground hover:text-foreground')
+              'flex-1 shrink-0 rounded-lg px-3 py-1.5 text-sm ' +
+              (tab === t ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground')
             }
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t)
+              setConfirm('')
+            }}
           >
             {t}
           </button>
@@ -374,106 +379,111 @@ function LifeView() {
               alerts={work.alerts}
               local={local}
             />
-            <div className="mb-3 flex items-center justify-between border-t border-(--ui-stroke-tertiary) pt-4">
-              <h2 className="text-sm font-semibold">Drafts & reminders</h2>
-              <Button size="sm" variant="ghost" disabled={!enabled} onClick={() => setCompose(!compose)}>
-                {compose ? 'Close editor' : 'New brief'}
-              </Button>
-            </div>
-            {compose && (
-              <>
-                <div className="rounded-xl border border-current/15 bg-current/[.025] p-4">
-                  <label htmlFor="brief" className="flex items-center gap-2 text-sm font-medium">
-                    <Feather size={15} />
-                    Leave a brief
-                  </label>
-                  <textarea
-                    className="mt-3 w-full resize-none bg-transparent text-sm leading-6 outline-none"
-                    id="brief"
-                    rows={3}
-                    maxLength={1600}
-                    placeholder="Draft a launch plan for my Mac app. Include offline use and recovery…"
-                    value={brief}
-                    onChange={e => setBrief(e.target.value)}
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className={hint}>{model}</span>
-                    <Button
-                      size="sm"
-                      disabled={busy || !brief.trim()}
-                      onClick={() => {
-                        if (!enabled) {
-                          send('enable')
-                          return
-                        }
-                        change.mutate(
-                          { action: 'assign', id: model, value: brief },
-                          {
-                            onSuccess: () => {
-                              setBrief('')
-                              setCompose(false)
-                            }
+            <details open={drafts.length > 0 || compose || undefined} className="border-t border-foreground/10 pt-3">
+              <summary className="cursor-pointer text-sm font-medium">
+                Drafts{drafts.length > 0 ? ' · ' + drafts.length : ''}
+              </summary>
+              <div className="mb-3 flex items-center justify-between border-(--ui-stroke-tertiary) pt-4">
+                <span className={hint}>Prepare text for review.</span>
+                <Button size="sm" variant="ghost" disabled={!enabled} onClick={() => setCompose(!compose)}>
+                  {compose ? 'Close editor' : 'New brief'}
+                </Button>
+              </div>
+              {compose && (
+                <>
+                  <div className="rounded-xl border border-current/15 bg-current/[.025] p-4">
+                    <label htmlFor="brief" className="flex items-center gap-2 text-sm font-medium">
+                      <Feather size={15} />
+                      Leave a brief
+                    </label>
+                    <textarea
+                      className="mt-3 w-full resize-none bg-transparent text-sm leading-6 outline-none"
+                      id="brief"
+                      rows={3}
+                      maxLength={1600}
+                      placeholder="Draft a launch plan for my Mac app. Include offline use and recovery…"
+                      value={brief}
+                      onChange={e => setBrief(e.target.value)}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={hint}>{model}</span>
+                      <Button
+                        size="sm"
+                        disabled={busy || !brief.trim()}
+                        onClick={() => {
+                          if (!enabled) {
+                            send('enable')
+                            return
                           }
-                        )
+                          change.mutate(
+                            { action: 'assign', id: model, value: brief },
+                            {
+                              onSuccess: () => {
+                                setBrief('')
+                                setCompose(false)
+                              }
+                            }
+                          )
+                        }}
+                      >
+                        {enabled ? 'Queue draft' : 'Resume work first'}
+                      </Button>
+                    </div>
+                  </div>
+                  <p className={'mt-2 ' + hint}>
+                    Selected gateway · Drafts only. No file edits or messages.{' '}
+                    {data.gateway ? 'Gateway scheduler detected.' : 'Keep PULSE open. No background gateway confirmed.'}
+                  </p>
+                </>
+              )}
+              {drafts.map(i => (
+                <article key={i.id} className={'mt-4 space-y-3 ' + row}>
+                  <p className={hint}>
+                    {date(i.created)} · {i.model} · {i.rating || i.status}
+                  </p>
+                  <h3 className="break-words font-medium">{i.text}</h3>
+                  {i.output && (
+                    <div className="space-y-3 rounded-xl border border-current/10 p-4">
+                      <p className={hint}>Local draft · Not independently verified</p>
+                      <div className="select-text break-words leading-6">
+                        {i.output.replace(/\*\*([^*]+)\*\*/g, '$1')}
+                      </div>
+                      <p className={hint}>Your rating helps select the approach for future drafts.</p>
+                    </div>
+                  )}
+                  {i.reason && <p className={hint}>{i.reason}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {i.status === 'review' && (
+                      <>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => send('useful', i.id)}>
+                          <Check size={13} />
+                          Useful
+                        </Button>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={() => send('missed', i.id)}>
+                          Needs work
+                        </Button>
+                      </>
+                    )}
+                    {i.status === 'blocked' && (
+                      <Button size="sm" disabled={busy} onClick={() => send('retry', i.id)}>
+                        Retry
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirm === i.id) send('cancel_work', i.id)
+                        else setConfirm(i.id)
                       }}
                     >
-                      {enabled ? 'Queue draft' : 'Resume work first'}
+                      {confirm === i.id ? 'Confirm removal' : 'Remove'}
                     </Button>
                   </div>
-                </div>
-                <p className={'mt-2 ' + hint}>
-                  Selected gateway · Drafts only. No file edits or messages.{' '}
-                  {data.gateway ? 'Gateway scheduler detected.' : 'Keep PULSE open. No background gateway confirmed.'}
-                </p>
-              </>
-            )}
-            {drafts.map(i => (
-              <article key={i.id} className={'mt-4 space-y-3 ' + row}>
-                <p className={hint}>
-                  {date(i.created)} · {i.model} · {i.rating || i.status}
-                </p>
-                <h3 className="break-words font-medium">{i.text}</h3>
-                {i.output && (
-                  <div className="space-y-3 rounded-xl border border-current/10 p-4">
-                    <p className={hint}>Local draft · Not independently verified</p>
-                    <div className="select-text break-words leading-6">
-                      {i.output.replace(/\*\*([^*]+)\*\*/g, '$1')}
-                    </div>
-                    <p className={hint}>Your rating helps select the approach for future drafts.</p>
-                  </div>
-                )}
-                {i.reason && <p className={hint}>{i.reason}</p>}
-                <div className="flex flex-wrap gap-2">
-                  {i.status === 'review' && (
-                    <>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => send('useful', i.id)}>
-                        <Check size={13} />
-                        Useful
-                      </Button>
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => send('missed', i.id)}>
-                        Needs work
-                      </Button>
-                    </>
-                  )}
-                  {i.status === 'blocked' && (
-                    <Button size="sm" disabled={busy} onClick={() => send('retry', i.id)}>
-                      Retry
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirm === i.id) send('cancel_work', i.id)
-                      else setConfirm(i.id)
-                    }}
-                  >
-                    {confirm === i.id ? 'Confirm removal' : 'Remove'}
-                  </Button>
-                </div>
-              </article>
-            ))}
+                </article>
+              ))}
+            </details>
           </>
         )}
         {tab === 'Projects' && (
@@ -483,6 +493,12 @@ function LifeView() {
               {work.project ? (
                 <>
                   <p className="text-sm">{work.project.path}</p>
+                  {enabled && local && work.care?.issue && work.care.id && (
+                    <>
+                      <p className={hint}>{work.care.issue}</p>
+                      <ProjectAccess key={work.care.id} replacing={work.care.id} busy={busy} act={change.mutateAsync} />
+                    </>
+                  )}
                   <p className="text-sm">{work.project.report}</p>
                   {work.project.metadata !== false && (
                     <p className={hint}>
@@ -490,8 +506,18 @@ function LifeView() {
                       {enabled ? 'Checks every five minutes while active' : 'Paused'}
                     </p>
                   )}
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => send('forget_project')}>
-                    Stop all and forget folder
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm === 'forget-folder') {
+                        send('forget_project')
+                        setConfirm('')
+                      } else setConfirm('forget-folder')
+                    }}
+                  >
+                    {confirm === 'forget-folder' ? 'Confirm removal' : 'Stop all and forget folder'}
                   </Button>
                 </>
               ) : (
@@ -713,8 +739,10 @@ function LifeView() {
         )}
         {tab === 'Controls' && (
           <section className={box}>
+            <h2>Background model</h2>
+            <GatewayAccess data={data} change={change} />
             <h2>Background work</h2>
-            <MinimizeToTraySetting />
+            <MinimizeToTraySetting compact />
             <p className={hint}>
               {data.gateway ? 'Gateway scheduler detected' : 'Background gateway unconfirmed'} · Last review{' '}
               {date(data.checked)}. Reviews run every 15 minutes while the scheduler is active. Pausing background work
@@ -745,36 +773,39 @@ function LifeView() {
                 Watch until stopped
               </Button>
             )}
-            <h3 className="text-sm font-medium">Memory recovery · {data.brain}</h3>
-            <p className={hint}>
-              Save unfinished turns locally as plain text. The scheduler removes receipts older than 24 hours on its
-              next pass. Unstarted writes can resume after restart. Interrupted writes require review. Pending{' '}
-              {encoding.pending} · Active or uncertain {encoding.uncertain}
-            </p>
-            <Button
-              size="sm"
-              disabled={busy}
-              variant="outline"
-              onClick={() => send(encoding.durable ? 'volatile' : 'durable')}
-            >
-              {encoding.durable ? 'Disable recovery' : 'Enable recovery'}
-            </Button>
-            <h3 className="text-sm font-medium">Local data</h3>
-            <p className={hint}>
-              Clear drafts, focus, check-ins and activity history. Project permissions remain active. Ratings in Brain,
-              review counts and your other scheduled jobs are preserved.
-            </p>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                if (confirm === 'clear') send('clear')
-                setConfirm(confirm === 'clear' ? '' : 'clear')
-              }}
-            >
-              {confirm === 'clear' ? 'Confirm clear' : 'Clear drafts and events'}
-            </Button>
+            <details className="space-y-3 border-t border-foreground/10 pt-3">
+              <summary className="cursor-pointer text-sm font-medium">Recovery and local data</summary>
+              <h3 className="text-sm font-medium">Memory recovery · {data.brain}</h3>
+              <p className={hint}>
+                Save unfinished turns locally as plain text. The scheduler removes receipts older than 24 hours on its
+                next pass. Unstarted writes can resume after restart. Interrupted writes require review. Pending{' '}
+                {encoding.pending} · Active or uncertain {encoding.uncertain}
+              </p>
+              <Button
+                size="sm"
+                disabled={busy}
+                variant="outline"
+                onClick={() => send(encoding.durable ? 'volatile' : 'durable')}
+              >
+                {encoding.durable ? 'Disable recovery' : 'Enable recovery'}
+              </Button>
+              <h3 className="text-sm font-medium">Local data</h3>
+              <p className={hint}>
+                Clear drafts, focus, check-ins and activity history. Stop background app and calendar access. Project
+                permissions remain active. Ratings in Brain, review counts and your other scheduled jobs are preserved.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (confirm === 'clear') send('clear')
+                  setConfirm(confirm === 'clear' ? '' : 'clear')
+                }}
+              >
+                {confirm === 'clear' ? 'Confirm clear' : 'Clear drafts and events'}
+              </Button>
+            </details>
           </section>
         )}
       </div>

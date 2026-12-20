@@ -14,7 +14,7 @@ import {
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { AudioLines, Ear, EarOff, iconSize, Loader2, Square, Volume2, VolumeX } from '@/lib/icons'
+import { AudioLines, ChevronDown, Ear, EarOff, iconSize, Loader2, Square, Volume2, VolumeX } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { $wakeWord, toggleWakeWord } from '@/store/wake-word'
 
@@ -23,6 +23,7 @@ import type { ChatBarState, VoiceStatus } from './types'
 import { VoiceEngineRows } from './voice-engine-rows'
 
 export interface VoiceMenuProps {
+  compact?: boolean
   autoSpeak: boolean
   disabled: boolean
   state: ChatBarState
@@ -48,6 +49,7 @@ export interface VoiceMenuProps {
  * trade than the space it saves.
  */
 export function VoiceMenu({
+  compact,
   autoSpeak,
   disabled,
   state,
@@ -83,7 +85,7 @@ export function VoiceMenu({
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={triggerLabel}
-            className={cn(GHOST_ICON_BTN, 'p-0', active && ACTIVE_ICON_BTN)}
+            className={cn(GHOST_ICON_BTN, 'p-0', compact && 'w-5', active && ACTIVE_ICON_BTN)}
             disabled={disabled}
             size="icon"
             type="button"
@@ -95,6 +97,8 @@ export function VoiceMenu({
               <Loader2 className={cn('animate-spin', iconSize.sm)} />
             ) : wakeListening ? (
               <Ear className={iconSize.sm} />
+            ) : compact ? (
+              <ChevronDown className={iconSize.xs} />
             ) : (
               <Codicon name="mic" size="0.875rem" />
             )}
@@ -102,18 +106,22 @@ export function VoiceMenu({
         </DropdownMenuTrigger>
       </Tip>
       <DropdownMenuContent align="end" className="min-w-52">
-        <DropdownMenuItem
-          className={dropdownMenuRow}
-          disabled={disabled}
-          onSelect={() => {
-            triggerHaptic('open')
-            onStartConversation()
-          }}
-        >
-          <AudioLines className={iconSize.sm} />
-          {c.startVoice}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
+        {!compact && (
+          <>
+            <DropdownMenuItem
+              className={dropdownMenuRow}
+              disabled={disabled}
+              onSelect={() => {
+                triggerHaptic('open')
+                onStartConversation()
+              }}
+            >
+              <AudioLines className={iconSize.sm} />
+              {c.startVoice}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <VoiceEngineRows disabled={disabled} />
         <DropdownMenuSeparator />
         {/* Checkbox items, because all three are toggles the user is reading

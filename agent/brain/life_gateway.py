@@ -30,7 +30,7 @@ def select(provider, model):
         for item in state["items"]:
             if item["status"] == "queued":
                 item["model"] = model
-            elif item["status"] == "blocked" and item.get("reason","").startswith(("Check Ollama", "Check gateway")) and item["expires"] > time.time():
+            elif item["status"] == "blocked" and item.get("reason","").startswith(("Check Ollama", "Check gateway", work.NEEDS_MODEL)) and item["expires"] > time.time():
                 item.update(model=model, status="queued", attempts=0, retry_at=0)
         work.log(state, f"PULSE uses {provider} · {model}", int(time.time()))
     return {"ok": True, "wake": True}
@@ -41,7 +41,7 @@ def complete(body):
     from pulse_cli.runtime_provider import resolve_runtime_provider
     route = work.read().get("route")
     if not route or not work._allowed():
-        raise ValueError("Choose a model under Access → Work")
+        raise ValueError(work.NEEDS_MODEL)
     runtime = resolve_runtime_provider(requested=route["provider"], target_model=route["model"])
     provider = runtime.get("provider") or route["provider"]
     if provider == "auto":

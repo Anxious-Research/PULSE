@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { group, split } from '@/components/pane-shell/tree/model'
+import { setInterfaceMode } from '@/store/interface-mode'
 import { $layoutTree, noteActiveTreeGroup } from '@/components/pane-shell/tree/store'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { registry } from '@/contrib/registry'
@@ -89,6 +90,7 @@ describe('ChatSidebar navigation activity', () => {
   let disposeContributions: () => void
 
   beforeEach(() => {
+    setInterfaceMode('advanced')
     disposeContributions = registry.registerMany([
       { area: ROUTES_AREA, id: 'kanban-page', data: { path: '/kanban' }, render: () => null },
       { area: ROUTES_AREA, id: 'reports-page', data: { path: '/reports' }, render: () => null },
@@ -116,6 +118,16 @@ describe('ChatSidebar navigation activity', () => {
     $removedSessionIds.set(new Set())
     $layoutTree.set(null)
     noteActiveTreeGroup(null)
+    setInterfaceMode('simple')
+  })
+
+  it('keeps everyday navigation visible without the setup and developer rows in Simple', () => {
+    setInterfaceMode('simple')
+    renderSidebar('/', 'chat')
+    for (const name of ['Activity', 'Brain']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    for (const name of ['Capabilities', 'Messaging', 'Artifacts', 'Scheduled jobs']) {
+      expect(screen.queryByRole('button', { name })).toBeNull()
+    }
   })
 
   it('keeps navigation and session activity coherent with the focused pane', () => {

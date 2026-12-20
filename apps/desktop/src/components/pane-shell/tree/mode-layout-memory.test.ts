@@ -165,8 +165,8 @@ it.each(['advanced', 'simple'] as const)(
     window.localStorage.setItem('pulse.desktop.layoutPreset.active', 'custom')
     window.localStorage.setItem('pulse.desktop.hiddenStripTabs.v1', '["bots"]')
 
-    if (initialMode === 'simple') {
-      window.localStorage.setItem('pulse.desktop.interfaceMode.v1', 'simple')
+    if (initialMode === 'advanced') {
+      window.localStorage.setItem('pulse.desktop.interfaceMode.v2', 'advanced')
     }
 
     const { mode, tree, panes, layout } = await boot()

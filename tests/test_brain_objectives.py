@@ -197,6 +197,7 @@ def test_untrusted_input_stays_data():
 
 
 def test_triage_provider_recovery(project, monkeypatch):
+    life.change("life_route", "custom:fixture", "Gateway")
     monkeypatch.setattr(life, "_jobs", lambda: [{"name":"Example","status":"error"}])
     life.change("watch",work.MODELS[0])
     def offline(*a):

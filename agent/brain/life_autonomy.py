@@ -235,14 +235,25 @@ def scan(now):
             revoke(state)
             work.log(state, "Project changed · folder access revoked", now)
             return
+        care.pop("issue", None)
         try:
+            if care.get("tree") and project["path"] == os.path.realpath(os.path.expanduser("~")):
+                raise ValueError("Choose a project folder instead of your whole home folder.")
             with objectives._root(project) as root:
                 reason = _evaluate(state, care, root, now)
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            reason = str(exc) if isinstance(exc, ValueError) else "Folder check unavailable · retrying"
+            if isinstance(exc, PermissionError):
+                reason = "I can’t read this folder. Check Files and Folders access or choose a different project."
+            elif isinstance(exc, FileNotFoundError):
+                reason = "A project file or folder moved. I’ll check again."
+            elif isinstance(exc, ValueError):
+                reason = str(exc)
+            else:
+                reason = "Project scan interrupted. I’ll try again."
+            care["issue"] = reason
             if reason != care["reason"]:
                 work.log(state, reason, now)
-        care.update(checked=now, next=now+55, reason=reason)
+        care.update(checked=now, next=now+(300 if care.get("issue") else 55), reason=reason)
 
 
 def _results(state):
@@ -271,8 +282,9 @@ def reflect(now):
     """On new evidence, plan a next step for one owner-defined focus, locally."""
     from .life import _source, _open, _jobs
     from .user_model import current_model
-    focus = work.read().get("focus")
-    if not focus or now < focus["next"]:
+    state = work.read()
+    focus = state.get("focus")
+    if not focus or now < focus["next"] or (focus.get("automatic") and (state.get("care") or {}).get("issue")):
         return
     vault, _ = _source()
     profile = current_model(vault) if vault else None

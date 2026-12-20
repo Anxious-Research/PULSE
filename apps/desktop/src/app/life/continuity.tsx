@@ -5,8 +5,23 @@ import { Button } from '@/components/ui/button'
 import type { Objective } from './objectives'
 
 export type Heartbeat = { tick?: number; fresh: boolean; status: string }
+export function activityLabel(status?: string) {
+  switch (status) {
+    case 'Waiting for scheduler':
+      return 'Waiting for first check'
+    case 'Choose a model':
+      return 'Background model needed'
+    case 'Following your focus':
+      return 'Following your goal'
+    default:
+      return status || 'Connecting…'
+  }
+}
+
 export type Focus = { id: string; text: string; model: string; priority?: string; reply?: string; checked?: number }
 export type Care = {
+  id?: string
+  issue?: string
   tree?: boolean
   overview?: string
   kinds: string[]
@@ -98,7 +113,7 @@ export function Today({
   const [remember, setRemember] = useState(false)
   const [revealError, setRevealError] = useState(false)
   const latest = messages[0]
-  const live = !!(enabled && heartbeat?.fresh)
+  const live = !!(enabled && heartbeat?.fresh && !care?.issue)
   const results = items
     .filter(i => i.verified && i.output && ['verified', 'watching'].includes(i.status))
     .sort((a, b) => Number(b.verified) - Number(a.verified))
@@ -125,24 +140,26 @@ export function Today({
         <div className="min-w-0">
           <div className={'flex items-center gap-2 ' + hint}>
             <span className={'size-2 rounded-full ' + (live ? 'bg-(--ui-accent)' : 'bg-current opacity-35')} />
-            {!enabled ? 'Paused' : heartbeat?.status || 'Waiting for scheduler'}{' '}
+            {!enabled ? 'Paused' : activityLabel(heartbeat?.status)}{' '}
             {heartbeat?.tick && ' · Last check ' + time(heartbeat.tick)}
           </div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">{greeting}.</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {!enabled
               ? 'Resume background work to keep working between conversations.'
-              : !live
-                ? 'Waiting for the next local scheduler check.'
-                : blocked.length
-                  ? 'Something needs your attention.'
-                  : waiting.length
-                    ? 'I have work in progress.'
-                    : results.length
-                      ? 'Your verified files are ready.'
-                      : focus
-                        ? 'I’m following your priorities.'
-                        : 'What should I keep working on?'}
+              : care?.issue
+                ? care.issue
+                : !live
+                  ? 'You can chat while I wait for the next background check.'
+                  : blocked.length
+                    ? 'Something needs your attention.'
+                    : waiting.length
+                      ? 'I have work in progress.'
+                      : results.length
+                        ? 'Your verified files are ready.'
+                        : focus
+                          ? 'I’m following your priorities.'
+                          : 'What should I keep working on?'}
           </p>
         </div>
         <div className="hidden sm:block">
@@ -222,7 +239,7 @@ export function Today({
               Give me a goal once. I’ll check for changes, bring up decisions and use your feedback next time.
             </p>
           )}
-          {focus && !edit && (
+          {focus && !edit && !care?.issue && (
             <div className="space-y-3 rounded-2xl bg-(--ui-bg-quaternary) p-4">
               <div className="flex items-center gap-2 text-sm font-medium">
                 <MessageCircle size={16} />
@@ -333,7 +350,7 @@ export function Today({
         </div>
         {care && (
           <p className={hint}>
-            {care.reason} · {time(care.checked)}
+            {care.issue ? 'Choose another project folder to resume.' : care.reason} · {time(care.checked)}
           </p>
         )}
         {!care && !items.length && <p className={hint}>Choose what I can handle automatically when files change.</p>}

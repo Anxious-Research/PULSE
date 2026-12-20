@@ -6,7 +6,7 @@ import { notifyError } from '@/store/notifications'
 
 import { ToggleRow } from './primitives'
 
-export function MinimizeToTraySetting() {
+export function MinimizeToTraySetting({ compact = false }: { compact?: boolean } = {}) {
   const { t } = useI18n()
   const c = t.settings.config
   const bridge = window.pulseDesktop?.minimizeToTray
@@ -88,10 +88,14 @@ export function MinimizeToTraySetting() {
       <ToggleRow
         checked={status?.enabled ?? false}
         description={
-          status?.enabled && !status.available && !saving ? c.minimizeToTrayUnavailable : c.minimizeToTrayDesc
+          status?.enabled && !status.available && !saving
+            ? c.minimizeToTrayUnavailable
+            : compact
+              ? 'Close the window and keep PULSE available in the menu bar. Quit PULSE to stop it.'
+              : c.minimizeToTrayDesc
         }
         disabled={!status || saving}
-        label={c.minimizeToTrayTitle}
+        label={compact ? 'Keep PULSE running' : c.minimizeToTrayTitle}
         onChange={enabled => void save(enabled)}
       />
       {loadFailed && (

@@ -18,6 +18,7 @@ def project(tmp_path, monkeypatch):
     root.mkdir()
     try:
         life.change("enable")
+        life.change("life_route", "custom:fixture", "Gateway")
         life.change("select_project", value=str(root))
         yield root
     finally:
@@ -293,7 +294,9 @@ def test_chat_to_project_to_new_chat_same_verified_evidence(project, monkeypatch
     from agent.brain import session
     from agent.brain.life_workspace import awareness
 
-    owner = SimpleNamespace(platform="desktop", provider="ollama", base_url="http://localhost:11434/v1")
+    owner = SimpleNamespace(platform="desktop", provider="custom:fixture", model="example")
+    with work.edit() as state:
+        state["route"] = dict(provider=owner.provider, model=owner.model)
     ask = "Mere project ke sales files pe background mein kaam karte raho"
     life.change("conversation", value=ask)
     assert life.presence()["notice"]["folder"]
@@ -336,6 +339,7 @@ def test_proactive_without_message_or_goal(tmp_path, monkeypatch):
             return "Your check is due tomorrow. Confirm a time."
         monkeypatch.setattr(work, "generate", answer)
         life.change("arrive")
+        life.change("life_route", "custom:fixture", "Gateway")
         now = int(time.time())
         reminder = [dict(text="Release check", due=now+3000)]
         review_signals(now, [], [])

@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ChatBarState } from '@/app/chat/composer/types'
 import { I18nProvider } from '@/i18n'
 import { $hudMode } from '@/store/hud'
+import { setInterfaceMode } from '@/store/interface-mode'
 import { applyWakeStartResult, applyWakeStatus, resetWakeWordState } from '@/store/wake-word'
 
 import { ComposerControls } from './controls'
@@ -59,6 +60,15 @@ async function expectShortcutTooltip(label: string, shortcut: string) {
 afterEach(() => {
   cleanup()
   $hudMode.set(false)
+  setInterfaceMode('simple')
+})
+
+it('keeps voice in one menu in Simple even at full width', () => {
+  setInterfaceMode('simple')
+  renderControls()
+  expect(screen.getByRole('button', { name: 'Voice' })).toBeTruthy()
+  expect(screen.queryByLabelText('Voice dictation')).toBeNull()
+  expect(screen.queryByLabelText('Exit HUD mode')).toBeNull()
 })
 
 // The HUD is a Spotlight bar a few hundred pixels wide: the voice controls
@@ -68,6 +78,7 @@ afterEach(() => {
 // shows no exit.
 describe('HUD mode', () => {
   it('keeps the mic inline, fans the toggles on hover, and offers no exit in the docked composer', async () => {
+    setInterfaceMode('advanced')
     renderControls()
 
     const mic = screen.getByLabelText('Voice dictation')
@@ -168,6 +179,7 @@ describe('ComposerControls shortcut tooltips', () => {
 })
 
 describe('wake-word ear visibility', () => {
+  beforeEach(() => setInterfaceMode('advanced'))
   afterEach(() => {
     resetWakeWordState()
   })

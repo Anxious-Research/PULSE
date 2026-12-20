@@ -19,6 +19,7 @@ import sqlite3
 
 MODELS = ("Gateway",)
 LEASE = 180
+NEEDS_MODEL = "Choose a background model in Voice & access → Background"
 
 
 def directory():
@@ -84,13 +85,12 @@ def change(action, key, value):
             (directory() / "enabled").touch(mode=0o600)
             log(state, "Background work enabled", now)
             return
-        if action in ("clear", "unwatch"):
+        if action == "clear":
             state.pop("desktop", None)
             state.pop("desktop_notice", None)
             state.pop("agenda", None)
             state.pop("calendar", None)
             state.pop("calendar_notice", None)
-        if action == "clear":
             state.update(items=[], log=[], watch=0, continuous=False, proactive=False, seen="", signal="")
             state.pop("focus", None)
             state.pop("request", None)
@@ -322,6 +322,10 @@ def _claim(now):
             if now >= item["expires"]:
                 item.update(status="blocked", reason="Expired · renew before running")
                 continue
+            if not state.get("route"):
+                item.update(status="blocked", reason=NEEDS_MODEL)
+                log(state, "Background model needed", now)
+                continue
             try:
                 ready = _power_ok()
             except (OSError, subprocess.SubprocessError):
@@ -396,7 +400,10 @@ def work_once():
     except ValueError as exc:
         reason = str(exc) if str(exc).startswith("Draft conflicts") else "Check gateway and the selected model, then retry"
         outcome = dict(status="blocked", reason=reason)
-    except (OSError, KeyError, TypeError, AttributeError, http.client.HTTPException):
+    except Exception as exc:
+        # Provider SDK errors do not share a base type. Leave a recoverable queue entry.
+        import logging
+        logging.getLogger(__name__).warning("Background request failed (%s)", type(exc).__name__)
         outcome = dict(status="blocked", reason="Check gateway and the selected model, then retry")
     with edit() as state:
         item = next((i for i in state["items"] if i.get("token") == task["token"]), None)

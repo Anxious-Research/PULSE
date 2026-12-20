@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tip } from '@/components/ui/tooltip'
@@ -23,10 +24,12 @@ import { useVoiceEngineName, VoiceEngineRows } from './voice-engine-rows'
 export function StartVoiceButton({
   disabled,
   label,
+  menu,
   onStart
 }: {
   disabled: boolean
   label: string
+  menu?: ReactNode
   onStart: () => void
 }) {
   const { t } = useI18n()
@@ -50,27 +53,28 @@ export function StartVoiceButton({
           <AudioLines className={iconSize.sm} />
         </Button>
       </Tip>
-      {engine ? (
-        <DropdownMenu>
-          <Tip label={t.composer.voiceEngine} placement="control">
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label={t.composer.voiceEngine}
-                className={cn(GHOST_ICON_BTN, 'w-5 rounded-l-none p-0')}
-                disabled={disabled}
-                size="icon"
-                type="button"
-                variant="ghost"
-              >
-                <ChevronDown className={iconSize.xs} />
-              </Button>
-            </DropdownMenuTrigger>
-          </Tip>
-          <DropdownMenuContent align="end" className="min-w-52">
-            <VoiceEngineRows disabled={disabled} />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
+      {menu ??
+        (engine ? (
+          <DropdownMenu>
+            <Tip label={t.composer.voiceEngine} placement="control">
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label={t.composer.voiceEngine}
+                  className={cn(GHOST_ICON_BTN, 'w-5 rounded-l-none p-0')}
+                  disabled={disabled}
+                  size="icon"
+                  type="button"
+                  variant="ghost"
+                >
+                  <ChevronDown className={iconSize.xs} />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tip>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <VoiceEngineRows disabled={disabled} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null)}
     </span>
   )
 }
