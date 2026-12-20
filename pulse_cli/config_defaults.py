@@ -3,6 +3,17 @@
 Pure-data leaf module — must not import from pulse_cli.config. Comments are the user-facing
 docs of config.yaml.
 """
+import sys
+
+_MAC = sys.platform == "darwin"
+
+
+def _speech_default():
+    if _MAC:
+        from tools.kokoro_voice import ready
+        if ready():
+            return "kokoro_82m"
+    return "edge"
 
 
 #: Image every container terminal backend (docker/modal/daytona/singularity) uses unless the
@@ -1079,7 +1090,8 @@ DEFAULT_CONFIG = {
     "tts": {
         # "edge" (free) | "elevenlabs" (premium) | "openai" | "xai" | "minimax" | "mistral" |
         # "gemini" | "deepinfra" | "neutts" (local) | "kittentts" (local) | "piper" (local)
-        "provider": "edge",
+        "provider": _speech_default(),
+        "kokoro_82m": {"voice": "hf_alpha"},
         # Seconds a local engine (Piper, KittenTTS) stays loaded after the last speech toggle
         # turns off, so a quick re-activation (wake word, voice-chat restart) skips the reload.
         # 0 unloads immediately.
@@ -1164,8 +1176,8 @@ DEFAULT_CONFIG = {
         # No seeded "provider": a stored value counts as an explicit user pick; unset = autodetect
         # ladder. Valid: "local" (faster-whisper) | "groq" | "openai" | "mistral" | "elevenlabs" |
         # "deepinfra". Global language hint unless a per-provider language overrides it. "en"
-        # because Whisper auto-detect misreads short/accented clips; "" = auto; or "es", "zh", ...
-        "language": "en",
+        # is the legacy fallback. Macs default to automatic language detection for mixed speech.
+        "language": "" if _MAC else "en",
         # Client-side ffmpeg silence trim before cloud upload (local whisper uses VAD): silence
         # inflates upload time, billing and hallucinations. Failure = raw upload.
         "macos": {"language": ""},
@@ -1173,7 +1185,7 @@ DEFAULT_CONFIG = {
         "cloud_trim_threshold_db": -40,  # quieter than this counts as silence
         "cloud_trim_keep_ms": 300,  # how much of each pause survives (natural pacing)
         "local": {
-            "model": "base",  # tiny, base, small, medium, large-v3
+            "model": "tiny" if _MAC else "base",  # tiny, base, small, medium, large-v3
             "language": "",  # auto-detect; set "en", "es", ... to force
             "initial_prompt": "",
             # Anti-hallucination (faster-whisper decodes junk from silence). vad: Silero filter

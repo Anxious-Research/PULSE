@@ -407,9 +407,10 @@ class _SyncSentencePCMStreamer:
 
 def _sync_sentence_to_pcm(text: str) -> tuple:
     """Synthesize *text* with the configured sync provider and return PCM."""
-    from tools.tts_tool import text_to_speech_tool
+    from tools.tts_tool import _get_provider, _load_tts_config, text_to_speech_tool
 
-    fd, tmp_path = tempfile.mkstemp(suffix=".mp3")
+    local_wav = _get_provider(_load_tts_config()) in {"kokoro_82m", "indicf5"}
+    fd, tmp_path = tempfile.mkstemp(suffix=".wav" if local_wav else ".mp3")
     os.close(fd)
     extra = None
     try:

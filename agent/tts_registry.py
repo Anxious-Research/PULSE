@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 # ``tests/agent/test_tts_registry.py`` fails on drift); importing it directly
 # would be a circular import.
 _BUILTIN_NAMES = frozenset({
-    "edge", "elevenlabs", "openai", "minimax", "xai", "mistral", "gemini", "indicf5", "neutts", "kittentts",
+    "edge", "elevenlabs", "openai", "minimax", "xai", "mistral", "gemini", "kokoro_82m", "indicf5", "neutts", "kittentts",
     "piper", "deepinfra",
 })
 

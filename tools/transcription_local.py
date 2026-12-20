@@ -177,9 +177,10 @@ def _load_local_whisper_model(model_name: str, device: str = "auto", compute_typ
         # multiple Intel OpenMP runtimes are loaded — set before the import.
         os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
     if force_cpu:
-        logger.info("Apple Silicon/Rosetta detected — loading faster-whisper on CPU "
-                    "(int8) to avoid native device autodetection crashes")
-        return _create_whisper_model(model_name, device="cpu", compute_type="int8")
+        # Keep device autodetection off, but honor an explicit CPU precision.
+        precision = compute_type if device == "cpu" and compute_type in ("float32", "int8") else "int8"
+        logger.info("Apple Silicon/Rosetta detected — loading faster-whisper on CPU (%s)", precision)
+        return _create_whisper_model(model_name, device="cpu", compute_type=precision)
     try:
         return _create_whisper_model(model_name, device=device, compute_type=compute_type)
     except Exception as exc:

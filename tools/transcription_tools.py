@@ -245,6 +245,15 @@ def _resolve_explicit_provider(provider: str) -> str:
     return "none"
 
 
+def _recording_provider(stt_config: dict) -> str:
+    """Allow first-use install on real voice actions only, respecting the PM install policy."""
+    provider = _get_provider(stt_config)
+    if (provider == "none" and is_stt_enabled(stt_config)
+            and stt_config.get("provider") == "local"):
+        return "local"
+    return provider
+
+
 def _get_provider(stt_config: dict) -> str:
     """Which STT provider to use: an explicit ``stt.provider`` is honoured (no silent cloud
     fallback); otherwise auto-detect local > groq > openai > mistral > xai > elevenlabs > deepinfra."""
@@ -435,7 +444,7 @@ def _transcribe_prepared_audio(
     stt_config = _load_stt_config()
     if not is_stt_enabled(stt_config):
         return _error_result("STT is disabled in config.yaml (stt.enabled: false).")
-    provider = _get_provider(stt_config)
+    provider = _recording_provider(stt_config)
     with ExitStack() as cleanup:
         if not _is_local_stt_provider(provider, stt_config):
             error = _validate_audio_file_size(Path(file_path))

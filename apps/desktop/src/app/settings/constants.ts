@@ -355,6 +355,7 @@ export const ENUM_OPTIONS: Record<string, string[]> = {
     'minimax',
     'mistral',
     'gemini',
+    'kokoro_82m',
     'indicf5',
     'neutts',
     'kittentts',
@@ -534,6 +535,7 @@ export const FIELD_LABELS: Record<string, string> = defineFieldCopy({
       model: 'Gemini TTS Model',
       voice: 'Gemini Voice'
     },
+    kokoro82m: { voice: 'Kokoro voice ID (hf_alpha for Hindi)' },
     indicf5: {
       referenceAudio: 'Authorised reference WAV (full path)',
       referenceText: 'Words spoken in the reference recording'
@@ -815,6 +817,7 @@ export const SECTIONS: DesktopConfigSection[] = [
       'tts.mistral.voice_id',
       'tts.gemini.model',
       'tts.gemini.voice',
+      'tts.kokoro_82m.voice',
       'tts.indicf5.reference_audio',
       'tts.indicf5.reference_text',
       'tts.neutts.model',

@@ -303,6 +303,7 @@ const BUILTIN_TTS_PROVIDERS = new Set([
   'xai',
   'mistral',
   'gemini',
+  'kokoro_82m',
   'indicf5',
   'neutts',
   'kittentts',
