@@ -336,3 +336,10 @@ export async function previewLocalSpeech(audio: Blob, owner: ResolvedOwner) {
     timeoutMs: 12_000
   })
 }
+
+export function getSpeechStatus(profile?: string) {
+  return pulseApi<{ provider: string; qwen_default: boolean; state: string | null }>({
+    path: '/api/audio/stt-status',
+    ...profileScoped(profile)
+  })
+}

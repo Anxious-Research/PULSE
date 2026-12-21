@@ -73,7 +73,20 @@ export function syncSttLease(lease: string, active: boolean, owner: ResolvedOwne
       // Latest intent wins: flipped again while queued → the newer call sends
       // its own state and this one has nothing to say.
       if (intent.get(key) === active) {
-        await setSttLease(lease, active, owner)
+        let result = await setSttLease(lease, active, owner)
+        if (active && result?.provider === 'qwen3_asr' && result.action === 'preparing') {
+          const { notify } = await import('@/store/notifications')
+          notify({ kind: 'info', title: 'Preparing Qwen3-ASR', message: 'First download · 708 MB. Keep PULSE open. Your recording will wait on this Mac.' })
+          const deadline = Date.now() + 20 * 60_000
+          while (result.action === 'preparing' && intent.get(key) && Date.now() < deadline) {
+            await new Promise(resolve => setTimeout(resolve, 3000))
+            if (!intent.get(key)) return
+            result = await setSttLease(lease, true, owner)
+          }
+          if (result.warmed && intent.get(key)) {
+            notify({ kind: 'success', title: 'Voice input is ready', message: 'Qwen3-ASR is running locally.' })
+          }
+        }
       }
     })
     .catch(() => {

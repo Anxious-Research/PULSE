@@ -4,6 +4,7 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { getSpeechStatus } from '@/api/system'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
@@ -303,6 +304,18 @@ function ConfigSettingsInner({
   const showModelSettings =
     activeSectionId === 'model' && (subpage === undefined || ['main', 'auxiliary', 'moa'].includes(subpage))
 
+  const { data: speech } = useQuery({
+    queryKey: ['speech-status', scopeProfile, getNested(config ?? {}, 'stt.enabled'), getNested(config ?? {}, 'stt.provider'), getNested(config ?? {}, 'stt.local.model')],
+    queryFn: () => getSpeechStatus(scopeProfile),
+    enabled: activeSectionId === 'voice' && fields.some(([key]) => key === 'stt.local.model'),
+    retry: false,
+    staleTime: 0,
+    refetchInterval: query => {
+      const data = query.state.data
+      return data?.provider === 'qwen3_asr' && data.state !== 'ready' ? 3000 : false
+    }
+  })
+  const qwen = speech?.provider === 'qwen3_asr'
   const showDesktopSettings = activeSectionId === 'advanced' && (subpage === undefined || subpage === 'desktop')
   const showAttachments = activeSectionId === 'chat' && (subpage === undefined || subpage === 'attachments')
   const showSharedMetrics = activeSectionId === 'safety' && subpage === 'privacy'
@@ -432,7 +445,7 @@ function ConfigSettingsInner({
     return <SettingsSkeleton sections={[{ rows: 6 }]} />
   }
 
-  const visibleFields = activeSectionId === 'voice' ? fields.filter(([key]) => voiceFieldVisible(key, config)) : fields
+  const visibleFields = activeSectionId === 'voice' ? fields.filter(([key]) => voiceFieldVisible(key, config) && !(qwen && key === 'stt.local.language')) : fields
 
   const showEmptyState =
     visibleFields.length === 0 &&
@@ -499,7 +512,14 @@ function ConfigSettingsInner({
                     : enumOptionsFor(key, getNested(config, key), config)
                 }
                 onChange={value => updateConfig(setNested(config, key, value))}
-                optionLabels={key === 'tts.elevenlabs.voice_id' ? elevenLabsVoiceLabels : undefined}
+                optionLabels={key === 'tts.elevenlabs.voice_id' ? elevenLabsVoiceLabels :
+                  key === 'stt.local.model' && speech?.qwen_default ? { tiny: 'Qwen3-ASR 0.6B' } : undefined}
+                descriptionOverride={key === 'stt.local.model' && qwen ? (
+                  speech.state === 'ready' ? 'Ready on this Mac · Automatic language detection' :
+                  speech.state === 'failed' ? 'Setup failed. Check your connection and try the microphone again.' :
+                  speech.state === 'preparing' ? 'Preparing local speech · 708 MB download. Keep PULSE open.' :
+                  'Local speech setup pending. Use the microphone to start.'
+                ) : undefined}
                 schema={field}
                 schemaKey={key}
                 value={getNested(config, key)}

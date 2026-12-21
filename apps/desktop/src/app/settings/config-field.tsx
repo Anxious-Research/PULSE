@@ -30,6 +30,7 @@ export function ConfigField({
   enumOptions,
   optionLabels,
   onChange,
+  descriptionOverride,
   descriptionExtra
 }: {
   schemaKey: string
@@ -38,6 +39,7 @@ export function ConfigField({
   enumOptions?: string[]
   optionLabels?: Record<string, string>
   onChange: (value: unknown) => void
+  descriptionOverride?: string
   descriptionExtra?: ReactNode
 }) {
   const { t } = useI18n()
@@ -55,6 +57,7 @@ export function ConfigField({
       .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 
   const rawDescription = (
+    descriptionOverride ??
     fieldCopyForSchemaKey(t.settings.fieldDescriptions, schemaKey) ??
     fieldCopyForSchemaKey(FIELD_DESCRIPTIONS, schemaKey) ??
     schema.description ??

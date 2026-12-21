@@ -152,3 +152,15 @@ describe('ConfigSettings autosave', () => {
     }
   })
 })
+
+vi.mock('@/api/system', () => ({
+  getSpeechStatus: async () => ({ provider: 'qwen3_asr', qwen_default: true, state: 'ready' })
+}))
+
+it('shows the effective Qwen engine instead of the legacy Tiny value', async () => {
+  getPULSEConfigRecord.mockResolvedValue({ stt: { enabled: true, local: { model: 'tiny', language: '' } } })
+  renderConfigSettings('voice')
+  expect(await screen.findByText(/Ready on this Mac/)).not.toBeNull()
+  expect(screen.getByText('Qwen3-ASR 0.6B')).not.toBeNull()
+  expect(screen.queryByText('Tiny')).toBeNull()
+})

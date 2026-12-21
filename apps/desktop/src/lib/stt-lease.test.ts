@@ -186,3 +186,26 @@ describe('syncSttLease', () => {
     ])
   })
 })
+
+vi.mock('@/store/notifications', () => ({ notify: vi.fn() }))
+
+it('holds the recording until the first Qwen download and warm-up finish', async () => {
+  vi.useFakeTimers()
+  try {
+    resetSttLeasesForTests()
+    const preparing = { ok: true, provider: 'qwen3_asr', action: 'preparing' }
+    const ready = { ...preparing, action: 'loaded', warmed: true }
+    setSttLease.mockReset().mockResolvedValueOnce(preparing).mockResolvedValueOnce(ready)
+    const done = vi.fn()
+    const waiting = syncSttLease(VOICE_INPUT_LEASE, true, PRIMARY).then(done)
+    await vi.dynamicImportSettled()
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(done).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await waiting
+    expect(setSttLease).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+    resetSttLeasesForTests()
+  }
+})

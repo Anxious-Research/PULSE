@@ -60,6 +60,8 @@ def warm_stt_provider(
         try:
             if not qwen_asr.ready():
                 qwen_asr.start_setup()
+                if qwen_asr.status() == "failed":
+                    return dict(result, action="error", error="Local speech setup failed")
                 return dict(result, action="preparing")
             qwen_asr.request()
             return dict(result, warmed=True, action="loaded")

@@ -388,3 +388,16 @@ def test_idle_watcher_follows_the_latest_owner_of_the_shared_model(monkeypatch):
     it was started under."""
     assert _watch_under_profiles(monkeypatch, ("alpha", 3600), ("worker_beta", 1)) is True
     assert _watch_under_profiles(monkeypatch, ("worker_beta", 1), ("alpha", 3600)) is False
+
+
+def test_desktop_speech_status_tracks_download_without_install(client, monkeypatch):
+    from tools import qwen_asr, transcription_tools
+    monkeypatch.setattr(transcription_tools, "_load_stt_config", lambda: {"local": {"model": "tiny"}})
+    monkeypatch.setattr(qwen_asr, "selected", lambda cfg: True)
+    monkeypatch.setattr(qwen_asr, "_setup_state", "preparing")
+    monkeypatch.setattr(qwen_asr, "ready", lambda: False)
+    monkeypatch.setattr(qwen_asr, "start_setup", lambda: pytest.fail("passive status must not install"))
+    assert client.get("/api/audio/stt-status").json() == {
+        "provider": "qwen3_asr", "qwen_default": True, "state": "preparing"}
+    monkeypatch.setattr(qwen_asr, "ready", lambda: True)
+    assert client.get("/api/audio/stt-status").json()["state"] == "ready"

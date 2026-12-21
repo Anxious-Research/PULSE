@@ -504,6 +504,20 @@ def _ffmpeg_s16le_mono(path: str) -> tuple:
     return result.stdout, 24000
 
 
+@router.get("/api/audio/stt-status")
+async def stt_status(profile: Optional[str] = None):
+    """Read the active profile without starting a model download."""
+    def resolve():
+        from tools import qwen_asr, transcription_tools as stt
+        cfg = stt._load_stt_config()
+        provider = stt._get_provider(cfg)
+        local = qwen_asr.selected({"local": {"model": "tiny"}})
+        state = qwen_asr.status() if provider == "qwen3_asr" else None
+        return {"provider": provider, "qwen_default": local, "state": state}
+
+    return await _run_config_scoped(profile, resolve)
+
+
 @router.post("/api/audio/stt-lease")
 async def stt_lease(payload: STTLeaseRequest, profile: Optional[str] = None):
     """Desktop voice-input sessions as STT warm-up / release signals.

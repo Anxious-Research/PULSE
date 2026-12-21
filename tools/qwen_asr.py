@@ -146,14 +146,37 @@ def request(path=None):
         return dict(reply, success=True, provider="qwen3_asr")
 
 
+_setup_lock = threading.Lock()
+_setup_state = "pending"
+
+
+def status():
+    return "ready" if ready() else _setup_state
+
+
 def start_setup():
+    global _setup_state
+    if ready() or not _setup_lock.acquire(blocking=False):
+        return
+    if time.monotonic() < _retry_after:
+        _setup_lock.release()
+        return
+    _setup_state = "preparing"
+
     def install():
+        global _setup_state
         try:
             setup()
         except BlockingIOError:
             pass  # A launch-time installer already owns the lock.
         except Exception as exc:
+            _setup_state = "failed"
             import logging
             logging.getLogger(__name__).warning("Speech setup unavailable (%s)", type(exc).__name__)
+
+        finally:
+            if _setup_state == "preparing":
+                _setup_state = "pending"
+            _setup_lock.release()
 
     threading.Thread(target=install, name="qwen-setup", daemon=True).start()
