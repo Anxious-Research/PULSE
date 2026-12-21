@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { afterEach, test, vi } from 'vitest'
 
+import { refreshBootstrapDecision } from './backend-resolution'
 import { resolveSourceInstallationBackend } from './source-backend'
 import { userLauncherInstallRoot } from './updater-process'
 
@@ -85,5 +86,24 @@ test('a user-bin launcher is ignored when it reports no PULSE source tree', (): 
     assert.equal(userLauncherInstallRoot(process.platform === 'win32', pulseHome)?.root, notSource)
   } finally {
     fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+test('Setup publishes the launcher after Desktop has already offered local install', async () => {
+  const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-setup-handoff-')))
+  try {
+    const root = path.join(home, 'pulse-agent')
+    const args = ['serve']
+    const probe = () => resolveSourceInstallationBackend(root, args, { pulseHome: home })
+    assert.equal(await probe(), null)
+    const stale = { kind: 'bootstrap-needed', args, bootstrap: true }
+    sourceTree(root)
+    publishLauncher(path.join(root, '.pulse', 'bin'), root)
+    const backend = await refreshBootstrapDecision(stale, false, async () => (await probe()) ?? stale)
+    assert.equal(backend.bootstrap, false)
+    assert.equal(backend.kind, 'command')
+    assert.deepEqual(backend.args, args)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
   }
 })

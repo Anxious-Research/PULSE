@@ -32,3 +32,13 @@ test('an already-focused window never pumps the OS foreground path', () => {
   // runs SetForegroundWindow on Windows, dismissing another app's dialog.
   assert.equal(shouldFocusToTakeKeyboard({ isFocused: () => true }), false)
 })
+
+test('a second launch preserves the native window receiver', () => {
+  const win = {
+    focused: false,
+    isFocused() {
+      return this.focused
+    }
+  }
+  assert.equal(shouldFocusToTakeKeyboard(win), true)
+})

@@ -134,7 +134,7 @@ function launcherInstallDirectory(launcher: string, root?: string): string | nul
       timeout: 15000,
       windowsHide: true,
       windowsVerbatimArguments: viaCmd,
-      env: root ? { ...process.env, PULSE_INSTALL_ROOT: root } : process.env
+      env: { ...process.env, ...(root ? { PULSE_INSTALL_ROOT: root } : {}), PULSE_DESKTOP_RUNTIME_PROBE: '1' }
     })
 
     if (probe.error || probe.status !== 0) {

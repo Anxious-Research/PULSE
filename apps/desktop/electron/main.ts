@@ -86,7 +86,7 @@ import { canImportPULSECli, PROBE_TIMEOUT_MS, shouldTrustPULSEOverride, verifyPU
 import { waitForDashboardPortAnnouncement } from './backend-ready'
 import { recycleOwnedBackend } from './backend-recycle'
 import { isPidAliveWindows, waitForBackendRelease } from './backend-release-gate'
-import { createInstalledRuntimeGate } from './backend-resolution'
+import { createInstalledRuntimeGate, refreshBootstrapDecision } from './backend-resolution'
 import { createBackendServeSupportResolver } from './backend-serve-support'
 import {
   isHostKeyChangedBootFailure,
@@ -5514,6 +5514,14 @@ async function ensureRuntime(
 ): Promise<ResolvedPULSEBackend> {
   localBackendLifecycle.assertCanStart()
   assertStillOwned()
+
+  // A running desktop can hold a first-run decision while Setup installs
+  // the runtime in another process. Never act on that stale negative probe.
+  if (backend.kind === 'bootstrap-needed' && installShape() !== 'bundled') {
+    backend = await refreshBootstrapDecision(backend, bootstrapRepairRequested, resolvePULSEBackend)
+    assertStillOwned()
+    localBackendLifecycle.assertCanStart()
+  }
 
   if (!backend.bootstrap) {
     await advanceBootProgress('runtime.external', `Using ${backend.label}`, 32)

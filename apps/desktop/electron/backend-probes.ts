@@ -170,6 +170,7 @@ async function verifyPULSECli(pulseCommand: string, opts?: { shell?: boolean }) 
 
   try {
     await execProbe(windowsShellCommand(pulseCommand, Boolean(opts?.shell)), ['--version'], {
+      env: { ...process.env, PULSE_DESKTOP_RUNTIME_PROBE: '1' },
       stdio: 'ignore',
       timeout: PROBE_TIMEOUT_MS,
       shell: Boolean(opts?.shell),

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createInstalledRuntimeGate } from './backend-resolution'
+import { createInstalledRuntimeGate, refreshBootstrapDecision } from './backend-resolution'
 
 const ROOT = '/home/u/.pulse/pulse-agent'
 const active = { label: 'active runtime' }
@@ -59,4 +59,16 @@ describe('installed runtime gate', () => {
     env.PULSE_DESKTOP_IGNORE_EXISTING = '1'
     await expect(runtime.resolve(ROOT, async () => active)).resolves.toBeNull()
   })
+})
+
+it('reuses the runtime installed while the local setup choice was open', async () => {
+  const decision = { kind: 'bootstrap-needed', args: ['serve'], bootstrap: true }
+  const installed = { ...decision, kind: 'command', bootstrap: false }
+  const resolve = vi.fn(async () => installed)
+  const result = await refreshBootstrapDecision(decision, false, resolve)
+  expect(result).toBe(installed)
+  expect(resolve).toHaveBeenCalledWith(['serve'])
+  expect(await refreshBootstrapDecision(decision, true, resolve)).toBe(decision)
+  expect(await refreshBootstrapDecision(installed, false, resolve)).toBe(installed)
+  expect(resolve).toHaveBeenCalledTimes(1)
 })

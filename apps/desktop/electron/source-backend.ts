@@ -46,7 +46,13 @@ export async function resolveSourceInstallationBackend(
   try {
     await execProbe(command, ['--version'], {
       cwd: root,
-      env: { ...process.env, ...options.env, ...env },
+      env: {
+        ...process.env,
+        ...options.env,
+        ...env,
+        ...(options.pulseHome ? { PULSE_HOME: options.pulseHome } : {}),
+        PULSE_DESKTOP_RUNTIME_PROBE: '1'
+      },
       shell,
       stdio: 'ignore',
       timeout: PROBE_TIMEOUT_MS,

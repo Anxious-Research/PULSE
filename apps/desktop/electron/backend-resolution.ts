@@ -34,3 +34,13 @@ export function createInstalledRuntimeGate(env: NodeJS.ProcessEnv, log: (message
     }
   }
 }
+
+// A first-run choice can outlive the external installer that created it.
+// Refresh negative results only. Explicit repair keeps its original intent.
+export function refreshBootstrapDecision<T extends { kind: string; args: string[] }>(
+  backend: T,
+  repair: boolean,
+  resolve: (args: string[]) => Promise<T>
+): Promise<T> {
+  return backend.kind === 'bootstrap-needed' && !repair ? resolve(backend.args) : Promise.resolve(backend)
+}

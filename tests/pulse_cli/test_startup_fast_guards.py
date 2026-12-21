@@ -225,3 +225,16 @@ def test_termux_chat_shortcut_leaves_subcommands_to_dispatch(monkeypatch, argv):
     monkeypatch.delenv("PULSE_TERMUX_DISABLE_FAST_CLI", raising=False)
     monkeypatch.setattr(sys, "argv", ["pulse", *argv])
     assert main._try_termux_fast_cli_launch() is False
+
+
+def test_desktop_discovery_skips_update_check(monkeypatch, capsys):
+    from pulse_cli import _startup_fast, source_check
+    calls = []
+    monkeypatch.setattr(source_check, "check_for_updates", lambda **kw: calls.append(kw) or {"behind": 0})
+    monkeypatch.setenv("PULSE_DESKTOP_RUNTIME_PROBE", "1")
+    _startup_fast.print_fast_version_info()
+    assert "Install directory:" in capsys.readouterr().out
+    assert not calls
+    monkeypatch.delenv("PULSE_DESKTOP_RUNTIME_PROBE")
+    _startup_fast.print_fast_version_info()
+    assert calls == [{"passive": True}]
