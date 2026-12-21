@@ -191,6 +191,7 @@ vi.mock('@/store/notifications', () => ({ notify: vi.fn() }))
 
 it('holds the recording until the first Qwen download and warm-up finish', async () => {
   vi.useFakeTimers()
+
   try {
     resetSttLeasesForTests()
     const preparing = { ok: true, provider: 'qwen3_asr', action: 'preparing' }

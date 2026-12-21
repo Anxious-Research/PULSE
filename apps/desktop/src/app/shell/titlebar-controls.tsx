@@ -17,7 +17,7 @@ import { formatModifierToken } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
 import { recordAction } from '@/store/desktop-metrics'
 import { toggleHud } from '@/store/hud'
-import { setInterfaceMode, $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
+import { $interfaceMode, setInterfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
   $leftSideOpen,
@@ -325,10 +325,10 @@ export function TitlebarControls({ leftTools = [], tools = [], onOpenSettings }:
         <Slot area="titleBar.left" />
         {interfaceMode === 'simple' && !leftSideOpen && (
           <button
-            type="button"
             className="ml-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground [-webkit-app-region:no-drag]"
-            title={t.interfaceMode.advanced.description}
             onClick={() => setInterfaceMode('advanced')}
+            title={t.interfaceMode.advanced.description}
+            type="button"
           >
             {t.interfaceMode.advanced.label}
           </button>

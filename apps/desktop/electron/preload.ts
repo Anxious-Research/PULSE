@@ -82,6 +82,7 @@ contextBridge.exposeInMainWorld('pulseDesktop', {
     onSummon: callback => {
       const listener = () => callback()
       ipcRenderer.on('pulse:voice:summon', listener)
+
       return () => ipcRenderer.removeListener('pulse:voice:summon', listener)
     }
   },
@@ -399,6 +400,7 @@ contextBridge.exposeInMainWorld('pulseDesktop', {
     onLife: callback => {
       const listener = () => callback()
       ipcRenderer.on('pulse:show-life', listener)
+
       return () => ipcRenderer.removeListener('pulse:show-life', listener)
     },
     get: () => ipcRenderer.invoke('pulse:minimize-to-tray:get'),

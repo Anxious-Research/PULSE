@@ -192,7 +192,8 @@ export function createMinimizeToTray(options: Options) {
                     label: 'PULSE activity',
                     click: () => {
                       restore()
-                      if (primary && !primary.isDestroyed()) primary.webContents.send('pulse:show-life')
+
+                      if (primary && !primary.isDestroyed()) {primary.webContents.send('pulse:show-life')}
                     }
                   }
                 ]

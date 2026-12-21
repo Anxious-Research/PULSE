@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
+
 import { speechAssets } from '@/api/system'
+
 import { SpeechDownload, voiceLabels } from './speech-download'
 
 vi.mock('@/api/system', () => ({ speechAssets: vi.fn() }))
@@ -13,7 +15,7 @@ it('downloads only after a click and updates the matching voice', async () => {
   const apply = vi.fn()
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SpeechDownload model="kokoro" voice="hm_psi" apply={apply} />
+      <SpeechDownload apply={apply} model="kokoro" voice="hm_psi" />
     </QueryClientProvider>
   )
   expect(voiceLabels.hm_psi).toContain('Male')

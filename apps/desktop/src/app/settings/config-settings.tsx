@@ -4,7 +4,6 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
-import { SpeechDownload, voiceLabels } from './speech-download'
 import { getSpeechStatus } from '@/api/system'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -57,6 +56,7 @@ import { SettingsProfileScope } from './profile-scope'
 import { QuickEntrySettings } from './quick-entry-settings'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
 import { SharedMetricsSettings } from './shared-metrics-settings'
+import { SpeechDownload, voiceLabels } from './speech-download'
 import { useSettingDeepLink } from './use-setting-deep-link'
 
 export function ConfigSettings({
@@ -315,9 +315,11 @@ function ConfigSettingsInner({
     staleTime: 0,
     refetchInterval: query => {
       const data = query.state.data
+
       return data?.provider === 'qwen3_asr' && data.state !== 'ready' ? 3000 : false
     }
   })
+
   const qwen = speech?.provider === 'qwen3_asr'
   const showDesktopSettings = activeSectionId === 'advanced' && (subpage === undefined || subpage === 'desktop')
   const showAttachments = activeSectionId === 'chat' && (subpage === undefined || subpage === 'attachments')
@@ -452,22 +454,28 @@ function ConfigSettingsInner({
   const preview = Object.entries(speechDraft).reduce(
     (next, [key, value]) => setNested(next, key, value), config
   )
+
   const selectSetting = (key: string, value: unknown) => {
     if (key === 'stt.local.model' || key.startsWith('tts.kokoro_82m.') ||
         key.startsWith('tts.chatterbox.') ||
         (key === 'tts.provider' && ['kokoro_82m', 'chatterbox'].includes(String(value)))) {
       setSpeechDraft(prev => ({ ...prev, [key]: String(value) }))
+
       return
     }
-    if (key === 'tts.provider' || key === 'stt.provider') setSpeechDraft({})
+
+    if (key === 'tts.provider' || key === 'stt.provider') {setSpeechDraft({})}
     updateConfig(setNested(config, key, value))
   }
+
   const applySpeech = Object.keys(speechDraft).length ? () => {
     updateConfig(preview)
     setSpeechDraft({})
   } : undefined
+
   const localModel = String(getNested(preview, 'stt.local.model') || 'tiny')
   const showQwen = speech?.qwen_default ? localModel === 'tiny' : qwen
+
   const visibleFields = activeSectionId === 'voice'
     ? fields.filter(([key]) => voiceFieldVisible(key, preview) && !(showQwen && key === 'stt.local.language'))
     : fields
@@ -528,16 +536,18 @@ function ConfigSettingsInner({
               <ConfigField
                 descriptionExtra={
                   key === 'tts.kokoro_82m.voice' ? (
-                    <SpeechDownload model="kokoro" voice={String(getNested(preview, key) || 'hf_alpha')} apply={applySpeech} />
+                    <SpeechDownload apply={applySpeech} model="kokoro" voice={String(getNested(preview, key) || 'hf_alpha')} />
                   ) : key === 'tts.chatterbox.voice' ? (
-                    <SpeechDownload model={String(getNested(preview, 'tts.chatterbox.model') || 'multilingual')}
-                      voice={String(getNested(preview, key) || 'hm_omega')} apply={applySpeech} />
+                    <SpeechDownload apply={applySpeech}
+                      model={String(getNested(preview, 'tts.chatterbox.model') || 'multilingual')} voice={String(getNested(preview, key) || 'hm_omega')} />
                   ) : key === 'stt.local.model' && speech ? (
-                    <SpeechDownload model={showQwen ? 'qwen' : localModel} apply={applySpeech} />
+                    <SpeechDownload apply={applySpeech} model={showQwen ? 'qwen' : localModel} />
                   ) : key === 'memory.provider' && isExternalMemoryProvider(getNested(config, key)) ? (
                     <MemoryConnect profile={scopeProfile} provider={String(getNested(config, key))} />
                   ) : undefined
                 }
+                descriptionOverride={key === 'stt.local.model' && showQwen ? 'Automatic Hindi and English · 708 MB' :
+                  key === 'tts.chatterbox.voice' ? 'Synthetic Kokoro reference voice' : undefined}
                 enumOptions={
                   key === 'tts.elevenlabs.voice_id'
                     ? enumOptionsFor(key, getNested(config, key), config, elevenLabsVoiceOptions ?? undefined)
@@ -548,8 +558,6 @@ function ConfigSettingsInner({
                   key === 'tts.kokoro_82m.voice' || key === 'tts.chatterbox.voice' ? voiceLabels :
                   key === 'tts.chatterbox.model' ? { multilingual: 'Multilingual · 2.71 GB', turbo: 'Turbo · English only · 415 MB' } :
                   key === 'stt.local.model' && speech?.qwen_default ? { tiny: 'Qwen3-ASR 0.6B' } : undefined}
-                descriptionOverride={key === 'stt.local.model' && showQwen ? 'Automatic Hindi and English · 708 MB' :
-                  key === 'tts.chatterbox.voice' ? 'Synthetic Kokoro reference voice' : undefined}
                 schema={field}
                 schemaKey={key}
                 value={getNested(preview, key)}

@@ -95,8 +95,8 @@ export function ComposerControls({
 
   const voiceControls = foldedVoice ? (
     <VoiceMenu
-      compact={simple && showVoicePrimary}
       autoSpeak={autoSpeak}
+      compact={simple && showVoicePrimary}
       disabled={disabled}
       onDictate={onDictate}
       onStartConversation={conversation.onStart}
@@ -146,9 +146,9 @@ export function ComposerControls({
       ) : null}
       {showVoicePrimary ? (
         <StartVoiceButton
-          menu={simple && !minimal ? voiceControls : undefined}
           disabled={disabled}
           label={c.startVoice}
+          menu={simple && !minimal ? voiceControls : undefined}
           onStart={conversation.onStart}
         />
       ) : (

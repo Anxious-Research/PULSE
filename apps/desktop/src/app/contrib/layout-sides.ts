@@ -62,8 +62,9 @@ export function bindLayoutSides() {
   // Start each return to Companion with just the conversation. Only fold the
   // sessions column. Workspace keeps its own panel positions and running tools.
   const quietEntry = () => {
-    if (modeLayout.mode === 'simple') setTreeSideCollapsed($panesFlipped.get() ? 'right' : 'left', true)
+    if (modeLayout.mode === 'simple') {setTreeSideCollapsed($panesFlipped.get() ? 'right' : 'left', true)}
   }
+
   quietEntry()
   modeLayout.onRestore(quietEntry)
 }

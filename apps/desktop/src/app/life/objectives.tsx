@@ -47,6 +47,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
   const [priority, setPriority] = useState('normal')
   const [deadline, setDeadline] = useState('')
   const [after, setAfter] = useState('')
+
   const request = JSON.stringify({
     goal,
     source,
@@ -55,14 +56,19 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
     deadline: deadline ? Math.floor(new Date(deadline).getTime() / 1000) : 0,
     after
   })
+
   const approved = preview && preview.value === request
+
   async function send(action: string, id = '', value = '') {
     setError('')
+
     try {
       const result = await submit({ action, id, value })
+
       if (action === 'preview_objective' && result.criteria && result.token) {
         setPreview({ token: result.token, criteria: result.criteria, value })
       }
+
       if (action === 'delegate') {
         setEditing(false)
         setGoal('')
@@ -82,44 +88,45 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
       )
     }
   }
+
   return (
     <section className="space-y-3 border-t border-current/10 py-4">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Delegated work</h2>
         <Button
-          variant="outline"
-          size="sm"
           disabled={busy || !enabled}
           onClick={() => {
             setEditing(!editing)
             setPreview(undefined)
             setError('')
           }}
+          size="sm"
+          variant="outline"
         >
           {editing ? 'Cancel' : 'New objective'}
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm">
+        <p className="text-sm" role="alert">
           {error}
         </p>
       )}
       {editing ? (
         <div className="space-y-3 rounded-xl border border-current/15 p-4">
           <input
-            className={field}
             aria-label="Objective"
+            className={field}
             maxLength={500}
+            onChange={e => setGoal(e.target.value)}
             placeholder="Remove duplicate rows from my export"
             value={goal}
-            onChange={e => setGoal(e.target.value)}
           />
           <input
-            className={field}
             aria-label="Input file"
+            className={field}
+            onChange={e => setSource(e.target.value)}
             placeholder="data/export.csv"
             value={source}
-            onChange={e => setSource(e.target.value)}
           />
           <p className={hint}>
             Remove duplicate CSV rows, fix JSON trailing commas, repair Python block colons or build a Python text
@@ -145,7 +152,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           <div className="grid gap-3 sm:grid-cols-2">
             <label className={hint}>
               Priority
-              <select className={field} value={priority} onChange={e => setPriority(e.target.value)}>
+              <select className={field} onChange={e => setPriority(e.target.value)} value={priority}>
                 <option value="normal">Normal</option>
                 <option value="high">High</option>
               </select>
@@ -153,17 +160,17 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
             <label className={hint}>
               Target time (optional)
               <input
-                type="datetime-local"
                 className={field}
-                value={deadline}
                 onChange={e => setDeadline(e.target.value)}
+                type="datetime-local"
+                value={deadline}
               />
             </label>
           </div>
           {!!items.length && (
             <label className={hint}>
               Start after
-              <select className={field} value={after} onChange={e => setAfter(e.target.value)}>
+              <select className={field} onChange={e => setAfter(e.target.value)} value={after}>
                 <option value="">No dependency</option>
                 {items.map(i => (
                   <option key={i.id} value={i.id}>
@@ -174,7 +181,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
             </label>
           )}
           <label className="flex gap-2 text-sm">
-            <input type="checkbox" checked={repeat} onChange={e => setRepeat(e.target.checked)} />
+            <input checked={repeat} onChange={e => setRepeat(e.target.checked)} type="checkbox" />
             Repeat on changes every five minutes, up to 20 runs
           </label>
           {approved && (
@@ -191,11 +198,11 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
             </div>
           )}
           <Button
-            size="sm"
             disabled={!enabled || busy || !source || !goal.trim()}
             onClick={() =>
               void (approved ? send('delegate', preview.token, request) : send('preview_objective', '', request))
             }
+            size="sm"
           >
             {approved ? 'Approve and queue' : 'Review plan'}
           </Button>
@@ -208,7 +215,7 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
         )
       )}
       {items.map(item => (
-        <article key={item.id} className="space-y-2 break-words border-t border-current/10 py-3 text-sm">
+        <article className="space-y-2 break-words border-t border-current/10 py-3 text-sm" key={item.id}>
           <div className="flex items-center justify-between gap-2">
             <strong>{item.goal}</strong>
             <span className={hint}>{item.status}</span>
@@ -243,20 +250,20 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
           </details>
           {['waiting', 'blocked'].includes(item.status) && (
             <Button
-              size="sm"
-              variant="outline"
               disabled={busy || !enabled}
               onClick={() => void send('retry_objective', item.id)}
+              size="sm"
+              variant="outline"
             >
               Retry
             </Button>
           )}
           {['verified', 'stopped'].includes(item.status) ? (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send('dismiss_objective', item.id)}>
+            <Button disabled={busy} onClick={() => void send('dismiss_objective', item.id)} size="sm" variant="ghost">
               Remove from list
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send('stop_objective', item.id)}>
+            <Button disabled={busy} onClick={() => void send('stop_objective', item.id)} size="sm" variant="ghost">
               Stop objective
             </Button>
           )}
@@ -264,10 +271,10 @@ export function Objectives({ path, items, enabled, busy, frozen, submit }: Props
       ))}
       {(frozen || items.some(i => i.source.toLowerCase().endsWith('.csv'))) && (
         <Button
-          variant="outline"
-          size="sm"
           disabled={busy}
           onClick={() => void send(frozen ? 'learn_csv' : 'reset_csv')}
+          size="sm"
+          variant="outline"
         >
           {frozen ? 'Use verified CSV procedures' : 'Restore baseline CSV method'}
         </Button>

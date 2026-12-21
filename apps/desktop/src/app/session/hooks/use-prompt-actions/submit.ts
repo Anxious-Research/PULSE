@@ -2,9 +2,8 @@ import type { PromptSubmitResult } from '@pulse/shared'
 import { type MutableRefObject, useCallback } from 'react'
 
 import { resolveOwnerNow } from '@/api/client'
-import { $interfaceMode } from '@/store/interface-mode'
-import { ownerCommand } from '@/app/life/owner-command'
 import { captureWorkRequest } from '@/app/life/chat'
+import { ownerCommand } from '@/app/life/owner-command'
 import { translateNow, type Translations } from '@/i18n'
 import { type ChatMessage, finalizeInterruptedMessages, textPart } from '@/lib/chat-messages'
 import { optimisticAttachmentRef } from '@/lib/chat-runtime'
@@ -27,6 +26,7 @@ import {
 } from '@/store/composer'
 import { noteMessageSent } from '@/store/desktop-metrics'
 import { $hudMode } from '@/store/hud'
+import { $interfaceMode } from '@/store/interface-mode'
 import { clearNotifications, notify, notifyError } from '@/store/notifications'
 import { consumePendingCredentialWarning, requestDesktopOnboarding } from '@/store/onboarding'
 import { isStoredTranscriptReadOnly } from '@/store/read-only-transcript'
@@ -172,6 +172,7 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
   return useCallback(
     async (rawText: string, options?: SubmitTextOptions) => {
       const usingComposerAttachments = !options?.attachments
+
       const ownerInput =
         scope === MAIN_SUBMIT_SCOPE &&
         options?.composerScope !== undefined &&
@@ -180,12 +181,14 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
         !options.displayText &&
         !options.sessionId &&
         !(options.attachments ?? scope.readAttachments()).length
+
       const companion =
         scope === MAIN_SUBMIT_SCOPE &&
         options?.composerScope !== undefined &&
         !options.displayKind &&
         !options.fromQueue &&
         $interfaceMode.get() === 'simple'
+
       const observeWork = ownerInput ? captureWorkRequest(rawText.trim()) : undefined
 
       // Drop undefined/null holes a session switch or draft restore can leave in
@@ -284,8 +287,10 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
       // Owner controls are local. Never submit them to a provider a second time.
       if (ownerInput && !bubbleOverride && visibleText === rawText.trim()) {
         const answer = await ownerCommand(visibleText, resolveOwnerNow())
+
         if (answer !== null) {
-          if (answer) notify({ kind: 'info', title: 'PULSE', message: answer })
+          if (answer) {notify({ kind: 'info', title: 'PULSE', message: answer })}
+
           return true
         }
       }
@@ -1082,13 +1087,14 @@ export function useSubmitPrompt(deps: SubmitPromptDeps) {
         // before the local cleanup below: acceptance is already true even if a
         // later local step throws.
         if (observeWork)
-          void observeWork().catch(() => {
+          {void observeWork().catch(() => {
             notify({
               kind: 'warning',
               title: 'Background work',
               message: 'Your chat was sent. I couldn’t update ongoing work.'
             })
-          })
+          })}
+
         options?.onAccepted?.({
           runtimeSessionId: acceptedRuntimeSessionId,
           storedSessionId: recoverStoredSessionId ?? null

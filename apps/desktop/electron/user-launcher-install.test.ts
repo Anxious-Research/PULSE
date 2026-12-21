@@ -91,6 +91,7 @@ test('a user-bin launcher is ignored when it reports no PULSE source tree', (): 
 
 test('Setup publishes the launcher after Desktop has already offered local install', async () => {
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-setup-handoff-')))
+
   try {
     const root = path.join(home, 'pulse-agent')
     const args = ['serve']

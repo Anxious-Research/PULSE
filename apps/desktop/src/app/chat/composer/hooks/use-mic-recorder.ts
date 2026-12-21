@@ -286,20 +286,25 @@ export function useMicRecorder(copy: MicRecorderErrorCopy): {
     // one provisional decode in flight, dropping ticks instead of queuing.
     let previewBusy = false
     let previewEnabled = Boolean(options.preview)
+
     recorder.ondataavailable = event => {
       if (event.data.size > 0) {
         chunksRef.current.push(event.data)
-        if (!previewEnabled || previewBusy || !options.preview || recorder.state !== 'recording') return
+
+        if (!previewEnabled || previewBusy || !options.preview || recorder.state !== 'recording') {return}
         const audio = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' })
-        if (audio.size > 2_000_000) return
+
+        if (audio.size > 2_000_000) {return}
         previewBusy = true
         const count = chunksRef.current.length
         void options.preview(audio).then(result => {
-          if (recorderRef.current !== recorder || recorder.state !== 'recording' || silenceTriggeredRef.current) return
+          if (recorderRef.current !== recorder || recorder.state !== 'recording' || silenceTriggeredRef.current) {return}
           previewEnabled = result.available
-          if (!result.transcript) return
+
+          if (!result.transcript) {return}
           heardSpeechRef.current = true
           options.onPreview?.(result.transcript)
+
           // A stale snapshot must never cut off newly resumed speech.
           if (count === chunksRef.current.length && silenceStartedAtRef.current !== null &&
               (result.silence_ms ?? 0) >= (options.silenceMs ?? 1250) && options.onSilence) {
@@ -348,8 +353,9 @@ export function useMicRecorder(copy: MicRecorderErrorCopy): {
       resolver?.(null)
     }
 
-    if (options.preview) recorder.start(800)
-    else recorder.start()
+    if (options.preview) {recorder.start(800)}
+    else {recorder.start()}
+
     setRecording(true)
     startMeter(stream, options)
   }

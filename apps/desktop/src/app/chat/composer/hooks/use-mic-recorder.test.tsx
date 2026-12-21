@@ -192,12 +192,16 @@ describe('useMicRecorder level meter', () => {
 it('keeps previews single-flight and discards late text after cancellation', async () => {
   const { result } = renderHook(() => useMicRecorder(copy))
   const pending = deferred()
+
   const preview = vi.fn(async () => {
     await pending.promise
+
     return { available: true, transcript: 'unfinished' }
   })
+
   const onPreview = vi.fn()
   const start = vi.spyOn(FakeMediaRecorder.prototype, 'start')
+
   try {
     await act(async () => { await result.current.handle.start({ preview, onPreview }) })
     const recorder = start.mock.instances[0] as FakeMediaRecorder

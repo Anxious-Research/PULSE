@@ -1,4 +1,5 @@
-import { Files, SquareTerminal, GitCompare } from 'lucide-react'
+import { Files, GitCompare, SquareTerminal } from 'lucide-react'
+
 import { setTerminalTakeover } from '@/app/right-sidebar/store'
 import { toggleTerminalPane } from '@/app/right-sidebar/terminal/reveal-focus'
 import { setFileBrowserOpen } from '@/store/layout'
@@ -19,15 +20,15 @@ const tools = [
 
 export function WorkspaceTools() {
   return (
-    <div role="group" aria-label="Workspace tools" className="flex flex-wrap justify-center gap-2">
+    <div aria-label="Workspace tools" className="flex flex-wrap justify-center gap-2" role="group">
       {tools.map(({ label, icon: Icon, run }) => (
         <button
-          key={label}
-          type="button"
-          onClick={run}
           className="flex items-center gap-2 rounded-xl border border-foreground/10 bg-background px-4 py-3 text-sm font-medium shadow-sm hover:bg-foreground/5"
+          key={label}
+          onClick={run}
+          type="button"
         >
-          <Icon size={16} className="text-muted-foreground" />
+          <Icon className="text-muted-foreground" size={16} />
           {label}
         </button>
       ))}

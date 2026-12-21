@@ -4,11 +4,11 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { group, split } from '@/components/pane-shell/tree/model'
-import { setInterfaceMode } from '@/store/interface-mode'
 import { $layoutTree, noteActiveTreeGroup } from '@/components/pane-shell/tree/store'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { registry } from '@/contrib/registry'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
+import { setInterfaceMode } from '@/store/interface-mode'
 import { $sidebarMessagingOpenIds, setSidebarAgentsGrouped, setSidebarGrouping } from '@/store/layout'
 import { $activeGatewayProfile, $profiles, setShowAllProfiles } from '@/store/profile'
 import { $projectScope, ALL_PROJECTS } from '@/store/project-scope'
@@ -124,7 +124,9 @@ describe('ChatSidebar navigation activity', () => {
   it('keeps everyday navigation visible without the setup and developer rows in Simple', () => {
     setInterfaceMode('simple')
     renderSidebar('/', 'chat')
-    for (const name of ['Activity', 'Brain']) expect(screen.getByRole('button', { name })).toBeTruthy()
+
+    for (const name of ['Activity', 'Brain']) {expect(screen.getByRole('button', { name })).toBeTruthy()}
+
     for (const name of ['Capabilities', 'Messaging', 'Artifacts', 'Scheduled jobs']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }

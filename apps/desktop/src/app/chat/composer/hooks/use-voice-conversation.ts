@@ -311,19 +311,23 @@ export function useVoiceConversation({
           }
 
           const answer = await ownerCommand(transcript, conversation.owner)
-          if (!live()) return
+
+          if (!live()) {return}
+
           if (answer !== null) {
             dropSpeechSession()
             setStatus('speaking')
+
             try {
               if (answer)
-                await playSpeechText(answer, { ...conversation.owner, source: 'voice-conversation', syncOnly: true })
+                {await playSpeechText(answer, { ...conversation.owner, source: 'voice-conversation', syncOnly: true })}
             } finally {
               if (live()) {
                 pendingStartRef.current = true
                 setStatus('idle')
               }
             }
+
             return
           }
 

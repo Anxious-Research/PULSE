@@ -6,10 +6,6 @@ import {
   useMessagePartReasoning,
   useMessagePartText
 } from '@assistant-ui/react'
-import { $interfaceMode } from '@/store/interface-mode'
-import { companionReply } from '@/lib/companion-reply'
-import { threadMessageIndex } from './thread-message-index'
-import { messageContentText } from './content'
 import { useStore } from '@nanostores/react'
 import { type ComponentProps, type FC, type ReactNode, useEffect, useRef, useState } from 'react'
 
@@ -29,6 +25,7 @@ import { GeneratedImage } from '@/components/chat/generated-image-result'
 import { SCAFFOLD_LABEL_CLASS, SCAFFOLD_META_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
 import { useOnboardingChatActive } from '@/components/onboarding-chat/assembly'
 import { useI18n } from '@/i18n'
+import { companionReply } from '@/lib/companion-reply'
 import { mcpTargets, toolLabels } from '@/lib/connector-tools'
 import { generatedImageFromResult } from '@/lib/generated-images'
 import { separateGluedReasoningBlocks } from '@/lib/reasoning-blocks'
@@ -36,9 +33,13 @@ import { isTodoToolName } from '@/lib/todos'
 import { type CardToolName, isCardTool, isCardToolName } from '@/lib/tool-render-class'
 import { useEnterAnimation } from '@/lib/use-enter-animation'
 import { cn } from '@/lib/utils'
+import { $interfaceMode } from '@/store/interface-mode'
 import { $reasoningCollapsedByDefault, $showReasoning } from '@/store/reasoning-disclosure'
 import { useForcedTextDirection } from '@/store/text-direction'
 import { $showToolActivity } from '@/store/tool-activity'
+
+import { messageContentText } from './content'
+import { threadMessageIndex } from './thread-message-index'
 
 type TimelineToolCallProps = ToolCallMessagePartProps & { completedAt?: number; timestamp?: number }
 
@@ -175,15 +176,20 @@ const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestam
   const { text } = useMessagePartText()
   const simple = useStore($interfaceMode) === 'simple'
   const [expanded, setExpanded] = useState(false)
+
   const request = useAuiState(s => {
-    if (!simple || s.message.role !== 'assistant') return null
+    if (!simple || s.message.role !== 'assistant') {return null}
     const messages = s.thread.messages
+
     for (let j = threadMessageIndex(messages, s.message.id) - 1; j >= 0; j--) {
       const prior = messages[j]
-      if (prior?.role === 'user') return messageContentText(prior.content)
+
+      if (prior?.role === 'user') {return messageContentText(prior.content)}
     }
+
     return null
   })
+
   const preview = request === null ? text : companionReply(text, request)
 
   // assistant-ui adds an empty continuation after a tool starts. It is not
@@ -195,13 +201,13 @@ const TimelineMarkdownText: FC<TimelineTextPartProps> = ({ completedAt, timestam
   return (
     <>
       <TimelineTimestamp className="mb-0.5 block" completedAt={completedAt} timestamp={timestamp} />
-      {expanded || preview === text ? <MarkdownText /> : <MarkdownTextContent text={preview} isRunning={false} />}
+      {expanded || preview === text ? <MarkdownText /> : <MarkdownTextContent isRunning={false} text={preview} />}
       {preview !== text && (
         <button
-          type="button"
-          className="mt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
           aria-expanded={expanded}
+          className="mt-2 text-xs font-medium text-muted-foreground hover:text-foreground"
           onClick={() => setExpanded(value => !value)}
+          type="button"
         >
           {expanded ? 'Show less' : 'Show full reply'}
         </button>

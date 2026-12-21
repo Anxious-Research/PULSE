@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { ownerCommand } from './owner-command'
 
 const fixture = vi.hoisted(() => ({
@@ -7,6 +8,7 @@ const fixture = vi.hoisted(() => ({
   reveal: vi.fn(),
   presence: vi.fn()
 }))
+
 vi.mock('@/api/client', () => ({
   ambientOwnerConnectionId: () => fixture.owner.connectionId,
   resolveOwnerNow: () => fixture.owner
@@ -35,6 +37,7 @@ describe('local chat and voice commands', () => {
     for (const text of ['Do not pause background work', 'Explain how to stop computer use', 'keep working']) {
       expect(await ownerCommand(text, owner)).toBeNull()
     }
+
     fixture.owner.profile = 'work'
     expect(await ownerCommand('pause background work', owner)).toBeNull()
     fixture.owner.connectionId = 'remote'

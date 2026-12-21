@@ -138,6 +138,7 @@ describe('tabStripVisibleForZone', () => {
         paneFor: id => contributions[id],
         isCollapsePane: () => false
       })
+
     expect(strip('workspace', ['workspace'])).toBe(false)
     expect(strip('workspace', ['workspace'], 'always')).toBe(true)
     expect(strip('workspace', ['workspace', 'tile:a'])).toBe(true)

@@ -15130,10 +15130,11 @@ const voiceChord = 'Control+Alt+P'
 let voiceBound = false
 
 function bindVoiceShortcut() {
-  if (!IS_MAC || voiceBound) return
+  if (!IS_MAC || voiceBound) {return}
+
   try {
     voiceBound = globalShortcut.register(voiceChord, () => {
-      if (!mainWindow || mainWindow.isDestroyed() || isQuittingForHandoff || backendShutdown.hasStarted()) return
+      if (!mainWindow || mainWindow.isDestroyed() || isQuittingForHandoff || backendShutdown.hasStarted()) {return}
       mainWindow.webContents.send('pulse:voice:summon')
     })
   } catch (err) {
@@ -15143,7 +15144,7 @@ function bindVoiceShortcut() {
 
 ipcMain.handle('pulse:voice:available', event => Boolean(voiceBound && mainWindow && event.sender === mainWindow.webContents))
 ipcMain.on('pulse:voice:reveal', event => {
-  if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) focusWindow(mainWindow)
+  if (mainWindow && !mainWindow.isDestroyed() && event.sender === mainWindow.webContents) {focusWindow(mainWindow)}
 })
 
 const quickEntryShortcut = createQuickEntryShortcut(globalShortcut, toggleQuickEntryWindow)
@@ -15174,6 +15175,7 @@ function closeQuickEntryWindow() {
     globalShortcut.unregister(voiceChord)
     voiceBound = false
   }
+
   quickEntryShortcut.dispose()
 
   if (quickEntryWindow && !quickEntryWindow.isDestroyed()) {

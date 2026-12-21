@@ -40,5 +40,6 @@ test('a second launch preserves the native window receiver', () => {
       return this.focused
     }
   }
+
   assert.equal(shouldFocusToTakeKeyboard(win), true)
 })

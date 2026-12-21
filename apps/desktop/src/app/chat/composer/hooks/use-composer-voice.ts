@@ -1,5 +1,3 @@
-import { $interfaceMode } from '@/store/interface-mode'
-import { companionReply } from '@/lib/companion-reply'
 import { useStore } from '@nanostores/react'
 import { computed } from 'nanostores'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -7,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { $mainVoicePhase } from '@/app/life/voice-state'
 import { useI18n } from '@/i18n'
 import { chatMessageText, collectUnspokenTurnSpeech } from '@/lib/chat-messages'
+import { companionReply } from '@/lib/companion-reply'
 import { triggerHaptic } from '@/lib/haptics'
 import {
   adoptSpokenReplySession,
@@ -21,6 +20,7 @@ import { $voiceConversationStartRequest, takeVoiceConversationStart } from '@/st
 import { resetBrowseState } from '@/store/composer-input-history'
 import { recordFeatureUse } from '@/store/desktop-metrics'
 import { $gateway } from '@/store/gateway'
+import { $interfaceMode } from '@/store/interface-mode'
 import { notify, notifyError } from '@/store/notifications'
 import { $voiceLiveStatus, refreshVoiceLiveStatus, selectedVoiceChatMode } from '@/store/voice-live'
 import { $autoSpeakReplies, $voiceStopPhrase, setAutoSpeakReplies } from '@/store/voice-prefs'
@@ -130,8 +130,9 @@ export function useComposerVoice({
   }, [capturing, surfaceId])
 
   const spokenText = (text: string) => {
-    if ($interfaceMode.get() !== 'simple') return text
+    if ($interfaceMode.get() !== 'simple') {return text}
     const user = $messages.get().findLast(m => m.role === 'user' && !m.hidden)
+
     return user ? companionReply(text, chatMessageText(user)) : text
   }
 
@@ -168,6 +169,7 @@ export function useComposerVoice({
     const messages = $messages.get()
 
     const reply = collectUnspokenTurnSpeech(messages, resolveSpokenReply(sessionId, messages)?.id ?? null)
+
     return reply ? { ...reply, text: spokenText(reply.text) } : null
   }
 
@@ -316,8 +318,9 @@ export function useComposerVoice({
   )
 
   useEffect(() => {
-    if (target !== 'main') return
+    if (target !== 'main') {return}
     $mainVoicePhase.set(voiceConversationActive ? conversation.status : 'off')
+
     return () => {
       $mainVoicePhase.set('off')
     }

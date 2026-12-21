@@ -1116,6 +1116,7 @@ export function ChatBar({
     onInterrupt: haltRun,
     onSubmit: (text, options) => {
       const draft = draftScopeRef.current
+
       return onSubmit(text, { ...options, composerScope: isFreshDraftScope(draft) ? null : draft })
     },
     onTranscribeAudio,
@@ -1314,8 +1315,8 @@ export function ChatBar({
             'z-30 flex flex-col',
             poppedOut ? 'fixed max-w-[calc(100vw-1.5rem)]' : 'absolute bottom-0 left-1/2 max-w-full -translate-x-1/2'
           )}
-          data-popped-out={poppedOut ? '' : undefined}
           data-companion={!showsAdvancedChrome && !poppedOut && !guidedChat && scope.target === 'main' ? '' : undefined}
+          data-popped-out={poppedOut ? '' : undefined}
           data-slot="composer-dock"
           data-thread-scrolled-up={scrolledUp ? '' : undefined}
           // Measured for the thread's bottom clearance: the dock is the box
@@ -1338,7 +1339,7 @@ export function ChatBar({
               and share one left edge with it. */}
           <div className={cn(composerFloatingStrip, 'px-[5px] pb-1.5 empty:hidden')}>
             {voiceConversationActive && conversation.previewText && (
-              <div className="line-clamp-3 px-3 py-2 text-sm text-foreground/80" aria-live="polite">
+              <div aria-live="polite" className="line-clamp-3 px-3 py-2 text-sm text-foreground/80">
                 {conversation.previewText}
               </div>
             )}

@@ -34,10 +34,10 @@ import { $activeConnectionId } from '@/store/connections'
 import { $cronJobs } from '@/store/cron'
 import { recordAction } from '@/store/desktop-metrics'
 import {
-  INTERFACE_MODES,
-  setInterfaceMode,
   $interfaceMode,
   $showsAdvancedChrome,
+  INTERFACE_MODES,
+  setInterfaceMode,
   shownInMode
 } from '@/store/interface-mode'
 import { $bindings } from '@/store/keybinds'
@@ -1620,20 +1620,20 @@ export function ChatSidebar({
         <SidebarGroup className="shrink-0 p-0 pb-2 pt-[calc(var(--titlebar-height)+0.375rem)]">
           <SidebarGroupContent>
             <div
-              role="group"
               aria-label="PULSE view"
               className="mb-3 flex rounded-xl border border-foreground/5 bg-foreground/[.045] p-1 [-webkit-app-region:no-drag]"
+              role="group"
             >
               {INTERFACE_MODES.map(mode => (
                 <button
-                  key={mode}
-                  type="button"
                   aria-pressed={interfaceMode === mode}
-                  title={t.interfaceMode[mode].description}
-                  onClick={() => {
-                    if (mode !== interfaceMode) setInterfaceMode(mode)
-                  }}
                   className="min-w-0 flex-1 truncate rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                  key={mode}
+                  onClick={() => {
+                    if (mode !== interfaceMode) {setInterfaceMode(mode)}
+                  }}
+                  title={t.interfaceMode[mode].description}
+                  type="button"
                 >
                   {t.interfaceMode[mode].label}
                 </button>
@@ -1647,6 +1647,7 @@ export function ChatSidebar({
                     : item.id === 'starmap' || item.id === 'life'
                       ? item.label
                       : (s.nav[item.id] ?? item.label)
+
                 const isInteractive = Boolean(item.action) || Boolean(item.route)
 
                 const active =

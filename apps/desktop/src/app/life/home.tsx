@@ -1,21 +1,23 @@
 import { useStore } from '@nanostores/react'
-import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Check, FolderOpen, Pause, Play, SlidersHorizontal } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Button } from '@/components/ui/button'
-import { LIFE_ROUTE } from '@/app/routes'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { pickProjectFolder } from '@/store/projects'
-import type { Life } from './index'
 
 import { requestVoiceToggle } from '@/app/chat/composer/focus'
-import { $mainVoicePhase } from './voice-state'
-import { ComputerAccess, VoiceAccess } from './access'
+import { LIFE_ROUTE } from '@/app/routes'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { $interfaceMode } from '@/store/interface-mode'
-import { WorkspaceTools } from './workspace-tools'
+import { pickProjectFolder } from '@/store/projects'
+
+import { ComputerAccess, VoiceAccess } from './access'
 import { activityLabel } from './continuity'
 import { PulseMark } from './pulse-mark'
 import { pulseRuntime } from './runtime'
+import { $mainVoicePhase } from './voice-state'
+import { WorkspaceTools } from './workspace-tools'
+
+import type { Life } from './index'
 
 type Action = (body: Record<string, string>) => Promise<unknown>
 
@@ -34,14 +36,17 @@ export function ProjectAccess({
 }) {
   const [folder, setFolder] = useState('')
   const [failed, setFailed] = useState(false)
+
   async function choose() {
     setFailed(false)
+
     try {
       setFolder(path || (await pickProjectFolder()) || '')
     } catch {
       setFailed(true)
     }
   }
+
   return (
     <div className="mx-auto max-w-md text-center">
       {folder ? (
@@ -53,14 +58,14 @@ export function ProjectAccess({
             {replacing &&
               ' This stops work on the previous folder and clears its task list. Existing files stay in place.'}
           </p>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => setFolder('')}>
+          <Button disabled={busy} onClick={() => setFolder('')} size="sm" variant="ghost">
             Cancel
           </Button>
           <Button
-            size="sm"
             disabled={busy}
             onClick={async () => {
               setFailed(false)
+
               try {
                 await act(
                   replacing
@@ -73,12 +78,13 @@ export function ProjectAccess({
                 setFailed(true)
               }
             }}
+            size="sm"
           >
             Work on this project
           </Button>
         </>
       ) : (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void choose()}>
+        <Button disabled={busy} onClick={() => void choose()} size="sm" variant="outline">
           <FolderOpen size={14} />
           {replacing ? 'Choose another folder' : 'Choose a project'}
         </Button>
@@ -108,17 +114,21 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
   const paused = !!data.paused || !data.enabled
   const needsModel = heartbeat?.status === 'Choose a model'
   const repair = notice?.kind !== 'approval' && work.care?.issue ? work.care.id : undefined
+
   async function updateApp(body: Record<string, string>) {
     setError('')
+
     try {
       await act(body)
     } catch {
       setError('I couldn’t change app access. Check the selected model and Mac permissions.')
     }
   }
+
   const hour = new Date().getHours()
   const result = work.objectives?.find(i => i.id === home?.result)
   const working = !!data.working
+
   const headline =
     notice?.kind === 'verified'
       ? 'Your result is ready.'
@@ -133,28 +143,30 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
               : notice?.kind === 'message'
                 ? 'A quick check-in.'
                 : ''
+
   const section = notice?.section
+
   return (
     <section
-      data-slot="aui_intro"
-      data-companion={!workspace ? '' : undefined}
       aria-label="PULSE home"
       className="pulse-home mx-auto flex w-full max-w-xl flex-col items-center gap-3 px-5 py-5 text-center"
+      data-companion={!workspace ? '' : undefined}
+      data-slot="aui_intro"
     >
       {workspace && !talking ? (
         <WorkspaceTools />
       ) : (
         <button
-          type="button"
-          className="pulse-talk rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
-          title={talking ? 'End voice chat' : shortcut ? 'Talk to PULSE · ⌃⌥P' : 'Talk to PULSE'}
           aria-label={talking ? 'End voice chat' : 'Talk to PULSE'}
+          className="pulse-talk rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
           onClick={() => requestVoiceToggle('main')}
+          title={talking ? 'End voice chat' : shortcut ? 'Talk to PULSE · ⌃⌥P' : 'Talk to PULSE'}
+          type="button"
         >
           <PulseMark
             busy={working || phase === 'thinking' || phase === 'speaking' || heartbeat?.status === 'Verifying'}
-            paused={paused && !talking}
             listening={phase === 'listening'}
+            paused={paused && !talking}
           />
           {!workspace && !talking && <span className="pulse-voice-hint">Tap to talk</span>}
         </button>
@@ -162,8 +174,8 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
       {(workspace || working || paused || heartbeat?.status === 'Stopped') && !talking && (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <button
-            className="flex items-center gap-2 hover:text-foreground"
             aria-label="View activity"
+            className="flex items-center gap-2 hover:text-foreground"
             onClick={() => navigate(LIFE_ROUTE)}
           >
             <span className="font-medium tracking-[0.18em] text-foreground">PULSE</span> ·{' '}
@@ -171,12 +183,12 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           </button>
           <button
             aria-label={paused ? 'Resume' : 'Pause background work'}
-            disabled={busy || heartbeat?.status === 'Stopped'}
-            title={paused ? 'Resume background work' : 'Pause background work'}
             className="grid size-7 place-items-center rounded-full hover:bg-foreground/5 hover:text-foreground"
+            disabled={busy || heartbeat?.status === 'Stopped'}
             onClick={() =>
               void act({ action: paused ? 'enable' : 'pause' }).catch(() => setError('Could not confirm the change.'))
             }
+            title={paused ? 'Resume background work' : 'Pause background work'}
           >
             {paused ? <Play size={12} /> : <Pause size={12} />}
           </button>
@@ -202,7 +214,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                   ? 'Good afternoon.'
                   : 'Good evening.')}
       </h1>
-      <p className="max-w-sm text-balance break-words text-sm leading-relaxed text-muted-foreground" aria-live="polite">
+      <p aria-live="polite" className="max-w-sm text-balance break-words text-sm leading-relaxed text-muted-foreground">
         {talking
           ? 'Tap the circle to end voice chat.'
           : paused
@@ -215,22 +227,22 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
       </p>
       {!paused && result?.output && project && /^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(result.output) && (
         <Button
+          onClick={async () => {
+            if (!(await pulseRuntime().reveal(result.id))) {setError('I couldn’t reveal this result.')}
+          }}
           size="sm"
           variant="outline"
-          onClick={async () => {
-            if (!(await pulseRuntime().reveal(result.id))) setError('I couldn’t reveal this result.')
-          }}
         >
           <Check size={14} /> Show verified result <ArrowUpRight size={13} />
         </Button>
       )}
       {!paused && notice?.folder && <ProjectAccess act={act} busy={busy} path={project} />}
       {!paused && (notice?.kind === 'blocked' || notice?.kind === 'message') && (
-        <Button size="sm" onClick={() => navigate(LIFE_ROUTE, { state: { section } })}>
+        <Button onClick={() => navigate(LIFE_ROUTE, { state: { section } })} size="sm">
           {notice.kind === 'message' ? 'Review and reply' : 'Review project'}
         </Button>
       )}
-      {repair && !paused && <ProjectAccess key={repair} act={act} busy={busy} replacing={repair} />}
+      {repair && !paused && <ProjectAccess act={act} busy={busy} key={repair} replacing={repair} />}
       {work.desktop && !paused && !panel && (
         <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setPanel('Apps')}>
           {work.desktop.app} · {work.desktop.phase} ›
@@ -239,33 +251,33 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
       {!talking && (
         <div className="flex flex-wrap items-center justify-center gap-1 text-muted-foreground">
           {workspace && !paused && !project && !notice && !talking && (
-            <Button variant="ghost" className="rounded-full" size="sm" onClick={() => setPanel('Work')}>
+            <Button className="rounded-full" onClick={() => setPanel('Work')} size="sm" variant="ghost">
               <FolderOpen size={14} /> Add background project
             </Button>
           )}
           <Button
-            variant="ghost"
-            className="rounded-full"
-            size="sm"
             aria-label="PULSE settings"
+            className="rounded-full"
             onClick={() => setPanel('Voice')}
+            size="sm"
+            variant="ghost"
           >
             <SlidersHorizontal size={14} /> {workspace ? 'Voice & access' : 'Voice settings'}
           </Button>
           {needsModel && !paused && (
-            <Button variant="outline" size="sm" onClick={() => setPanel('Work')}>
+            <Button onClick={() => setPanel('Work')} size="sm" variant="outline">
               Set up background work
             </Button>
           )}
         </div>
       )}
       <Dialog
-        open={!!panel}
         onOpenChange={open => {
-          if (!open) setPanel(null)
+          if (!open) {setPanel(null)}
         }}
+        open={!!panel}
       >
-        <DialogContent className="max-w-md" bodyClassName="space-y-4 text-sm">
+        <DialogContent bodyClassName="space-y-4 text-sm" className="max-w-md">
           <DialogTitle>
             {panel === 'Work' ? 'Background work' : panel === 'Apps' ? 'Mac access' : 'Voice & access'}
           </DialogTitle>
@@ -275,9 +287,9 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
           <div className="flex gap-1 rounded-xl bg-foreground/5 p-1">
             {(['Voice', 'Apps', 'Work'] as const).map(name => (
               <button
-                key={name}
-                className="flex-1 rounded-lg py-1.5 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
                 aria-pressed={name === panel}
+                className="flex-1 rounded-lg py-1.5 text-xs font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                key={name}
                 onClick={() => setPanel(name)}
               >
                 {name === 'Work' ? 'Background' : name}
@@ -311,24 +323,24 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                         </span>
                         {work.desktop.result && /\/finding-[a-f0-9]{64}\.txt$/.test(work.desktop.result) && (
                           <Button
-                            size="sm"
-                            variant="ghost"
                             onClick={() =>
                               void pulseRuntime()
                                 .reveal('desktop')
                                 .then(ok => {
-                                  if (!ok) setError('That finding is no longer available.')
+                                  if (!ok) {setError('That finding is no longer available.')}
                                 })
                             }
+                            size="sm"
+                            variant="ghost"
                           >
                             Show finding
                           </Button>
                         )}
                         <Button
-                          size="sm"
-                          variant="outline"
                           disabled={busy}
                           onClick={() => void updateApp({ action: 'desktop_stop' })}
+                          size="sm"
+                          variant="outline"
                         >
                           Stop computer use
                         </Button>
@@ -336,10 +348,10 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                     ) : (
                       <>
                         <select
-                          className="rounded-md border bg-background p-2"
                           aria-label="App for background work"
-                          value={app}
+                          className="rounded-md border bg-background p-2"
                           onChange={event => setApp(event.target.value)}
+                          value={app}
                         >
                           <option value="">Choose a Mac app</option>
                           {home?.apps?.map(name => (
@@ -351,9 +363,9 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
                         {app && (
                           <>
                             <Button
-                              size="sm"
                               disabled={busy}
                               onClick={() => void updateApp({ action: 'desktop_grant', value: app })}
+                              size="sm"
                             >
                               Allow background work
                             </Button>
@@ -375,7 +387,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
               <strong>Background model</strong>
               {gateway}
               {!paused && !work.care && (
-                <ProjectAccess act={act} busy={busy} path={project} done={() => setPanel(null)} />
+                <ProjectAccess act={act} busy={busy} done={() => setPanel(null)} path={project} />
               )}
               {work.care && (
                 <button
@@ -393,7 +405,7 @@ export function Home({ data, act, busy, gateway }: { data: Life; act: Action; bu
         </DialogContent>
       </Dialog>
       {error && (
-        <p role="alert" className="text-sm">
+        <p className="text-sm" role="alert">
           {error}
         </p>
       )}

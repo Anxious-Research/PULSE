@@ -112,6 +112,7 @@ export function tabStripVisibleForZone(zone: {
   shown: readonly string[]
 }): boolean {
   const mode = effectiveTabStripMode(zone.mode)
+
   // A single main chat has New Chat in the sidebar. Restore the strip for a
   // second tab, a tool, an activated bot or an explicit preference.
   if (
@@ -120,7 +121,8 @@ export function tabStripVisibleForZone(zone: {
     ((zone.active === 'workspace' && zone.shown.length === 1) ||
       (zone.active === 'sessions' && zone.shown.every(id => id === 'sessions' || id === 'pulse-bots:pane')))
   )
-    return false
+    {return false}
+
   return resolveTabStripVisible({
     headerVeto: paneChrome(zone.paneFor(zone.active)).headerVeto,
     mode,

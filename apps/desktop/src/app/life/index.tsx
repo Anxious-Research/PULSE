@@ -4,19 +4,19 @@ import { Activity, ArrowUpRight, Check, CirclePause, Feather, Play, RefreshCw } 
 import { type ReactNode, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-import { $currentModel, $currentProvider } from '@/store/session'
-import { pickProjectFolder } from '@/store/projects'
-import { ambientOwnerConnectionId, $apiRequestScope } from '@/api/client'
-import { CRON_ROUTE, STARMAP_ROUTE, LIFE_ROUTE } from '@/app/routes'
-import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
+import { $apiRequestScope, ambientOwnerConnectionId } from '@/api/client'
 import { Panel } from '@/app/overlays/panel'
+import { CRON_ROUTE, LIFE_ROUTE, STARMAP_ROUTE } from '@/app/routes'
+import { MinimizeToTraySetting } from '@/app/settings/minimize-to-tray-setting'
 import { Button } from '@/components/ui/button'
+import { pickProjectFolder } from '@/store/projects'
+import { $currentModel, $currentProvider } from '@/store/session'
 
-import { activityLabel, type Focus, type Care, Today, FolderCare } from './continuity'
-import { pulseRuntime, type Presence } from './runtime'
 import { useLifeArrival } from './alerts'
+import { activityLabel, type Care, type Focus, FolderCare, Today } from './continuity'
 import { Home, ProjectAccess } from './home'
 import { type Objective, Objectives } from './objectives'
+import { type Presence, pulseRuntime } from './runtime'
 
 type Summary = { failed: number; due: number; pending: number; scheduled: number }
 type Draft = {
@@ -72,6 +72,7 @@ export type Life = Presence & {
 
 function useLife(live = false) {
   const { runtime, local, arrival } = useLifeArrival()
+
   const query = useQuery({
     enabled: !local || !arrival.isPending,
     queryKey: runtime.detailKey,
@@ -80,11 +81,14 @@ function useLife(live = false) {
     refetchInterval: live ? q => (local && arrival.isSuccess && q.state.data?.revision ? 120000 : 30000) : false,
     retry: 2
   })
+
   const change = useMutation({ mutationFn: runtime.command })
+
   return { query, change }
 }
 
 const date = (n: number | null) => (n ? new Date(n * 1000).toLocaleString() : '—')
+
 function headline(s: Summary) {
   return s.failed || s.due
     ? [s.failed && s.failed + ' failed jobs', s.due && s.due + ' due reminders'].filter(Boolean).join(' · ')
@@ -93,15 +97,18 @@ function headline(s: Summary) {
 
 export function LifeIntro({ children }: { children: ReactNode }) {
   const scope = useStore($apiRequestScope)
-  if (ambientOwnerConnectionId() !== 'local') return <GatewayIntro key={JSON.stringify(scope)} fallback={children} />
-  return <LocalIntro key={JSON.stringify(scope)} fallback={children} />
+
+  if (ambientOwnerConnectionId() !== 'local') {return <GatewayIntro fallback={children} key={JSON.stringify(scope)} />}
+
+  return <LocalIntro fallback={children} key={JSON.stringify(scope)} />
 }
 
 function GatewayIntro({ fallback }: { fallback: ReactNode }) {
   const { query, change } = useLife()
+
   return (
     <>
-      {query.data?.work && <GatewayAccess data={query.data} change={change} />}
+      {query.data?.work && <GatewayAccess change={change} data={query.data} />}
       {fallback}
     </>
   )
@@ -112,8 +119,10 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
   const model = useStore($currentModel)
   const route = data.work.route
   const providerName = (value: string) => value.replace(/^custom:/, '')
+
   const same =
     route && (!model || model === route.model) && (!provider || providerName(provider) === providerName(route.provider))
+
   return (
     <div className="mx-auto flex max-w-xl flex-wrap items-center justify-center gap-2 px-4 py-2 text-xs text-muted-foreground">
       {route && (
@@ -123,9 +132,9 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
       )}
       {route && (
         <Button
-          variant="ghost"
-          size="sm"
           onClick={() => change.mutate({ action: 'life_route', value: '__disconnect__' })}
+          size="sm"
+          variant="ghost"
         >
           Disconnect
         </Button>
@@ -136,9 +145,9 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
             Background work can send project context and approved app text to this model. Usage fees may apply.
           </span>
           <Button
-            size="sm"
             disabled={change.isPending}
             onClick={() => change.mutate({ action: 'life_route', id: provider || '', value: model || '' })}
+            size="sm"
           >
             Use {provider ? providerName(provider) + ' / ' : ''}
             {model || 'gateway default'}
@@ -152,14 +161,16 @@ function GatewayAccess({ data, change }: { data: Life; change: ReturnType<typeof
 
 function LocalIntro({ fallback }: { fallback: ReactNode }) {
   const { query, change } = useLife(true)
-  if (!query.data || query.isError) return <>{fallback}</>
+
+  if (!query.data || query.isError) {return <>{fallback}</>}
+
   return (
     <div className="w-full">
       <Home
-        gateway={<GatewayAccess data={query.data} change={change} />}
-        data={query.data}
         act={change.mutateAsync}
         busy={change.isPending}
+        data={query.data}
+        gateway={<GatewayAccess change={change} data={query.data} />}
       />
       {query.data.work.desktop?.pending && <LocalNotice approvalOnly />}
     </div>
@@ -168,7 +179,9 @@ function LocalIntro({ fallback }: { fallback: ReactNode }) {
 
 export function ReturnNotice() {
   const scope = useStore($apiRequestScope)
-  if (ambientOwnerConnectionId() !== 'local') return null
+
+  if (ambientOwnerConnectionId() !== 'local') {return null}
+
   return <LocalNotice key={JSON.stringify(scope)} />
 }
 
@@ -180,6 +193,7 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
   const update = data?.notice
   const desktop = data?.work?.desktop
   const pending = desktop?.pending
+
   if (
     data?.enabled &&
     data.heartbeat?.status !== 'Stopped' &&
@@ -188,28 +202,33 @@ function LocalNotice({ approvalOnly = false }: { approvalOnly?: boolean }) {
     pending.expires > Date.now() / 1000
   ) {
     const review = (value: string) => change.mutate({ action: 'desktop_review', id: pending.id, value })
+
     return (
       <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2 text-sm">
         <div className="min-w-0 flex-1 break-words">
           <strong>{desktop?.app}</strong>
-          <div dir="auto" className="max-h-32 overflow-auto whitespace-pre-wrap">
+          <div className="max-h-32 overflow-auto whitespace-pre-wrap" dir="auto">
             {pending.description}
           </div>
           {change.isError && <span>Request expired or unavailable. Refresh to check.</span>}
         </div>
-        <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => review('skip')}>
+        <Button disabled={change.isPending} onClick={() => review('skip')} size="sm" variant="outline">
           Skip
         </Button>
-        <Button size="sm" disabled={change.isPending} onClick={() => review('allow')}>
+        <Button disabled={change.isPending} onClick={() => review('allow')} size="sm">
           Allow once
         </Button>
       </div>
     )
   }
-  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update) return null
+
+  if (approvalOnly || !data?.enabled || data.heartbeat?.status === 'Stopped' || !update) {return null}
   const dismiss = () => change.mutate({ action: 'dismiss_notice', id: update.id })
-  if (update.result) return <ChatResult id={update.result} dismiss={dismiss} />
-  if (update.folder) return <ChatAccess dismiss={dismiss} />
+
+  if (update.result) {return <ChatResult dismiss={dismiss} id={update.result} />}
+
+  if (update.folder) {return <ChatAccess dismiss={dismiss} />}
+
   return (
     <div className="flex items-center justify-center gap-2 px-4 py-1 text-xs text-muted-foreground">
       <button
@@ -232,8 +251,10 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
   const item = query.data?.work.objectives?.find(i => i.id === id)
   const path = query.data?.work.project?.path
   const navigate = useNavigate()
+
   if (!item?.verified || !item.output || !path || !/^PULSE-[a-f0-9]+-[a-f0-9]+\.(txt|json|csv|py)$/.test(item.output))
-    return null
+    {return null}
+
   return (
     <div className="flex min-w-0 items-center justify-center gap-2 px-3 py-1 text-xs">
       <Check size={14} />
@@ -241,11 +262,11 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
         {item.source} · {item.evidence}
       </span>
       <Button
+        onClick={async () => {
+          if (!(await pulseRuntime().reveal(item.id))) {navigate(LIFE_ROUTE)}
+        }}
         size="sm"
         variant="ghost"
-        onClick={async () => {
-          if (!(await pulseRuntime().reveal(item.id))) navigate(LIFE_ROUTE)
-        }}
       >
         Show verified result
       </Button>
@@ -258,7 +279,9 @@ function ChatResult({ id, dismiss }: { id: string; dismiss: () => void }) {
 
 function ChatAccess({ dismiss }: { dismiss: () => void }) {
   const { query, change } = useLife()
-  if (!query.data?.enabled || query.data.work.care) return null
+
+  if (!query.data?.enabled || query.data.work.care) {return null}
+
   return (
     <div className="flex items-center justify-center gap-2 px-4 py-2 text-xs">
       <div>
@@ -274,6 +297,7 @@ function ChatAccess({ dismiss }: { dismiss: () => void }) {
 
 export function LifePanel({ onClose }: { onClose: () => void }) {
   const scope = useStore($apiRequestScope)
+
   return (
     <Panel closeLabel="Close activity" onClose={onClose}>
       <LifeView key={JSON.stringify(scope)} />
@@ -288,25 +312,29 @@ function LifeView() {
   const [value, setValue] = useState('')
   const [confirm, setConfirm] = useState('')
   const location = useLocation()
+
   const [tab, setTab] = useState(() =>
     ['Projects', 'Controls', 'Timeline', 'Brain'].includes(location.state?.section)
       ? String(location.state.section)
       : 'Today'
   )
+
   const [brief, setBrief] = useState('')
   const [folder, setFolder] = useState('')
   const [pickerError, setPickerError] = useState(false)
   const [compose, setCompose] = useState(false)
   const model = query.data?.work?.route?.model || 'Gateway'
   const data = query.data
+
   if (query.isError || (data && !data.work))
-    return (
+    {return (
       <div className="p-6">
         Your PULSE app and gateway need matching versions. Check the connection and update both parts.{' '}
         <Button onClick={() => void query.refetch()}>Retry</Button>
       </div>
-    )
-  if (!data) return <p className="p-6">Reading your local activity…</p>
+    )}
+
+  if (!data) {return <p className="p-6">Reading your local activity…</p>}
   const { work, enabled, encoding } = data
   const box = 'py-4 space-y-3 min-w-0 break-words [&>h2]:font-semibold [&>h2]:text-base'
   const row = 'border-t border-current/10 py-3 text-sm whitespace-pre-wrap'
@@ -319,6 +347,7 @@ function LifeView() {
   const state = enabled ? activityLabel(data.heartbeat?.status) : 'Paused'
   const send = (action: string, id = '', value = '') => change.mutate({ action, id, value })
   const tabs = ['Today', 'Projects', 'Brain', 'Timeline', 'Controls']
+
   return (
     <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col text-foreground">
       <header className="flex items-center gap-3 pb-4">
@@ -326,10 +355,10 @@ function LifeView() {
         <span className="text-lg font-semibold tracking-tight">PULSE activity</span>
         {tab !== 'Today' && <span className={hint}>{state}</span>}
         <div className="flex-1" />
-        <Button size="sm" variant="ghost" aria-label="Refresh" onClick={() => void query.refetch()}>
+        <Button aria-label="Refresh" onClick={() => void query.refetch()} size="sm" variant="ghost">
           <RefreshCw size={14} />
         </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => send(enabled ? 'pause' : 'enable')}>
+        <Button disabled={busy} onClick={() => send(enabled ? 'pause' : 'enable')} size="sm" variant="outline">
           {enabled ? <CirclePause size={14} /> : <Play size={14} />}
           {enabled ? 'Pause work' : 'Resume work'}
         </Button>
@@ -339,12 +368,12 @@ function LifeView() {
       <nav aria-label="Activity sections" className="flex gap-1 overflow-x-auto rounded-xl bg-foreground/5 p-1">
         {tabs.map(t => (
           <button
-            key={t}
+            aria-pressed={tab === t}
             className={
               'flex-1 shrink-0 rounded-lg px-3 py-1.5 text-sm ' +
               (tab === t ? 'bg-background font-medium shadow-sm' : 'text-muted-foreground hover:text-foreground')
             }
-            aria-pressed={tab === t}
+            key={t}
             onClick={() => {
               setTab(t)
               setConfirm('')
@@ -355,7 +384,7 @@ function LifeView() {
         ))}
       </nav>
       {change.isError && (
-        <p role="alert" className="py-3 text-sm">
+        <p className="py-3 text-sm" role="alert">
           Could not confirm that change. Refresh and check your permissions or Brain settings.
         </p>
       )}
@@ -363,56 +392,57 @@ function LifeView() {
         {tab === 'Today' && (
           <>
             <Today
-              focus={work.focus}
-              heartbeat={data.heartbeat}
-              enabled={enabled}
-              send={submit}
-              busy={busy}
-              messages={work.items.filter(i => i.kind === 'focus')}
-              items={work.objectives || []}
-              open={setTab}
-              folder={work.project?.path}
-              care={work.care}
-              model={model}
               alerts={work.alerts}
+              busy={busy}
+              care={work.care}
+              enabled={enabled}
+              focus={work.focus}
+              folder={work.project?.path}
+              heartbeat={data.heartbeat}
+              items={work.objectives || []}
               local={local}
+              messages={work.items.filter(i => i.kind === 'focus')}
+              model={model}
+              open={setTab}
+              send={submit}
             />
-            <details open={drafts.length > 0 || compose || undefined} className="border-t border-foreground/10 pt-3">
+            <details className="border-t border-foreground/10 pt-3" open={drafts.length > 0 || compose || undefined}>
               <summary className="cursor-pointer text-sm font-medium">
                 Drafts{drafts.length > 0 ? ' · ' + drafts.length : ''}
               </summary>
               <div className="mb-3 flex items-center justify-between border-(--ui-stroke-tertiary) pt-4">
                 <span className={hint}>Prepare text for review.</span>
-                <Button size="sm" variant="ghost" disabled={!enabled} onClick={() => setCompose(!compose)}>
+                <Button disabled={!enabled} onClick={() => setCompose(!compose)} size="sm" variant="ghost">
                   {compose ? 'Close editor' : 'New brief'}
                 </Button>
               </div>
               {compose && (
                 <>
                   <div className="rounded-xl border border-current/15 bg-current/[.025] p-4">
-                    <label htmlFor="brief" className="flex items-center gap-2 text-sm font-medium">
+                    <label className="flex items-center gap-2 text-sm font-medium" htmlFor="brief">
                       <Feather size={15} />
                       Leave a brief
                     </label>
                     <textarea
                       className="mt-3 w-full resize-none bg-transparent text-sm leading-6 outline-none"
                       id="brief"
-                      rows={3}
                       maxLength={1600}
-                      placeholder="Draft a launch plan for my Mac app. Include offline use and recovery…"
-                      value={brief}
                       onChange={e => setBrief(e.target.value)}
+                      placeholder="Draft a launch plan for my Mac app. Include offline use and recovery…"
+                      rows={3}
+                      value={brief}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={hint}>{model}</span>
                       <Button
-                        size="sm"
                         disabled={busy || !brief.trim()}
                         onClick={() => {
                           if (!enabled) {
                             send('enable')
+
                             return
                           }
+
                           change.mutate(
                             { action: 'assign', id: model, value: brief },
                             {
@@ -423,6 +453,7 @@ function LifeView() {
                             }
                           )
                         }}
+                        size="sm"
                       >
                         {enabled ? 'Queue draft' : 'Resume work first'}
                       </Button>
@@ -435,7 +466,7 @@ function LifeView() {
                 </>
               )}
               {drafts.map(i => (
-                <article key={i.id} className={'mt-4 space-y-3 ' + row}>
+                <article className={'mt-4 space-y-3 ' + row} key={i.id}>
                   <p className={hint}>
                     {date(i.created)} · {i.model} · {i.rating || i.status}
                   </p>
@@ -453,28 +484,28 @@ function LifeView() {
                   <div className="flex flex-wrap gap-2">
                     {i.status === 'review' && (
                       <>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => send('useful', i.id)}>
+                        <Button disabled={busy} onClick={() => send('useful', i.id)} size="sm" variant="outline">
                           <Check size={13} />
                           Useful
                         </Button>
-                        <Button size="sm" variant="outline" disabled={busy} onClick={() => send('missed', i.id)}>
+                        <Button disabled={busy} onClick={() => send('missed', i.id)} size="sm" variant="outline">
                           Needs work
                         </Button>
                       </>
                     )}
                     {i.status === 'blocked' && (
-                      <Button size="sm" disabled={busy} onClick={() => send('retry', i.id)}>
+                      <Button disabled={busy} onClick={() => send('retry', i.id)} size="sm">
                         Retry
                       </Button>
                     )}
                     <Button
-                      variant="ghost"
-                      size="sm"
                       disabled={busy}
                       onClick={() => {
-                        if (confirm === i.id) send('cancel_work', i.id)
-                        else setConfirm(i.id)
+                        if (confirm === i.id) {send('cancel_work', i.id)}
+                        else {setConfirm(i.id)}
                       }}
+                      size="sm"
+                      variant="ghost"
                     >
                       {confirm === i.id ? 'Confirm removal' : 'Remove'}
                     </Button>
@@ -494,7 +525,7 @@ function LifeView() {
                   {enabled && local && work.care?.issue && work.care.id && (
                     <>
                       <p className={hint}>{work.care.issue}</p>
-                      <ProjectAccess key={work.care.id} replacing={work.care.id} busy={busy} act={change.mutateAsync} />
+                      <ProjectAccess act={change.mutateAsync} busy={busy} key={work.care.id} replacing={work.care.id} />
                     </>
                   )}
                   <p className="text-sm">{work.project.report}</p>
@@ -505,15 +536,15 @@ function LifeView() {
                     </p>
                   )}
                   <Button
-                    size="sm"
-                    variant="outline"
                     disabled={busy}
                     onClick={() => {
                       if (confirm === 'forget-folder') {
                         send('forget_project')
                         setConfirm('')
-                      } else setConfirm('forget-folder')
+                      } else {setConfirm('forget-folder')}
                     }}
+                    size="sm"
+                    variant="outline"
                   >
                     {confirm === 'forget-folder' ? 'Confirm removal' : 'Stop all and forget folder'}
                   </Button>
@@ -530,24 +561,25 @@ function LifeView() {
                       {pickerError && <p role="alert">Could not open the folder picker.</p>}
                       <div className="flex gap-2">
                         <Button
-                          size="sm"
-                          variant="outline"
                           disabled={busy || !enabled}
                           onClick={async () => {
                             setPickerError(false)
+
                             try {
                               const picked = await pickProjectFolder()
-                              if (picked) setFolder(picked)
+
+                              if (picked) {setFolder(picked)}
                             } catch {
                               setPickerError(true)
                             }
                           }}
+                          size="sm"
+                          variant="outline"
                         >
                           Choose folder
                         </Button>
                         {folder && (
                           <Button
-                            size="sm"
                             disabled={busy || !enabled}
                             onClick={() =>
                               change.mutate(
@@ -555,18 +587,19 @@ function LifeView() {
                                 { onSuccess: () => setFolder('') }
                               )
                             }
+                            size="sm"
                           >
                             Use folder
                           </Button>
                         )}
                         {folder && (
                           <Button
-                            variant="outline"
-                            size="sm"
                             disabled={busy || !enabled}
                             onClick={() =>
                               change.mutate({ action: 'monitor', value: folder }, { onSuccess: () => setFolder('') })
                             }
+                            size="sm"
+                            variant="outline"
                           >
                             Use with checks
                           </Button>
@@ -582,22 +615,22 @@ function LifeView() {
             <section className={box}>
               {local && work.project && (
                 <FolderCare
-                  key={work.project.path}
-                  care={work.care}
-                  folder={work.project.path}
-                  enabled={enabled}
                   busy={busy}
+                  care={work.care}
+                  enabled={enabled}
+                  folder={work.project.path}
+                  key={work.project.path}
                   send={submit}
                 />
               )}
               {work.project && ambientOwnerConnectionId() === 'local' && (
                 <Objectives
+                  busy={busy}
+                  enabled={enabled}
+                  frozen={!!work.csv_frozen}
+                  items={work.objectives ?? []}
                   key={work.project.path}
                   path={work.project.path}
-                  items={work.objectives ?? []}
-                  enabled={enabled}
-                  busy={busy}
-                  frozen={!!work.csv_frozen}
                   submit={body => change.mutateAsync(body)}
                 />
               )}
@@ -606,7 +639,7 @@ function LifeView() {
                 <p className={hint}>No open commitments returned. Ask PULSE for a reminder in chat.</p>
               )}
               {data.intentions.map(i => (
-                <div key={i.id} className={row}>
+                <div className={row} key={i.id}>
                   {i.text}
                   <p className={hint}>
                     {i.state} · {date(i.due)}
@@ -614,15 +647,15 @@ function LifeView() {
                   {confirm === i.id ? (
                     <div>
                       Remove the pending reminder and mark this done?{' '}
-                      <Button disabled={busy} size="sm" onClick={() => change.mutate({ action: 'complete', id: i.id })}>
+                      <Button disabled={busy} onClick={() => change.mutate({ action: 'complete', id: i.id })} size="sm">
                         Confirm
                       </Button>{' '}
-                      <Button size="sm" variant="ghost" onClick={() => setConfirm('')}>
+                      <Button onClick={() => setConfirm('')} size="sm" variant="ghost">
                         Back
                       </Button>
                     </div>
                   ) : (
-                    <Button size="sm" variant="outline" onClick={() => setConfirm(i.id)}>
+                    <Button onClick={() => setConfirm(i.id)} size="sm" variant="outline">
                       Mark done
                     </Button>
                   )}
@@ -631,7 +664,7 @@ function LifeView() {
             </section>
             <section className={box}>
               <h2>Projects & scheduled work</h2>
-              <Button variant="outline" size="sm" onClick={() => navigate(CRON_ROUTE)}>
+              <Button onClick={() => navigate(CRON_ROUTE)} size="sm" variant="outline">
                 Manage scheduled work <ArrowUpRight size={13} />
               </Button>
               {data.projects.map((p, i) => (
@@ -655,7 +688,7 @@ function LifeView() {
         {tab === 'Brain' && (
           <>
             <section className={box}>
-              <Button variant="outline" size="sm" onClick={() => navigate(STARMAP_ROUTE)}>
+              <Button onClick={() => navigate(STARMAP_ROUTE)} size="sm" variant="outline">
                 Open memory graph <ArrowUpRight size={13} />
               </Button>
             </section>
@@ -674,30 +707,30 @@ function LifeView() {
                         aria-label="Correct memory"
                         className="w-full rounded-lg border bg-transparent p-2"
                         maxLength={1000}
-                        value={value}
                         onChange={e => setValue(e.target.value)}
+                        value={value}
                       />
                       <Button
-                        size="sm"
                         disabled={busy || !value.trim()}
                         onClick={() =>
                           change.mutate({ action: 'correct', id: f.id, value }, { onSuccess: () => setEditing('') })
                         }
+                        size="sm"
                       >
                         Save correction
                       </Button>{' '}
-                      <Button size="sm" variant="ghost" onClick={() => setEditing('')}>
+                      <Button onClick={() => setEditing('')} size="sm" variant="ghost">
                         Cancel
                       </Button>
                     </div>
                   ) : (
                     <Button
-                      variant="ghost"
-                      size="sm"
                       onClick={() => {
                         setEditing(f.id)
                         setValue(f.content)
                       }}
+                      size="sm"
+                      variant="ghost"
                     >
                       Correct
                     </Button>
@@ -738,7 +771,7 @@ function LifeView() {
         {tab === 'Controls' && (
           <section className={box}>
             <h2>Background model</h2>
-            <GatewayAccess data={data} change={change} />
+            <GatewayAccess change={change} data={data} />
             <h2>Background work</h2>
             <MinimizeToTraySetting compact />
             <p className={hint}>
@@ -753,20 +786,20 @@ function LifeView() {
               {work.continuous ? 'Active until stopped.' : watch ? 'Active until ' + date(work.watch) : ''}
             </p>
             <Button
-              size="sm"
               disabled={busy || (!enabled && !watch)}
-              variant="outline"
               onClick={() => send(watch ? 'unwatch' : 'watch', model)}
+              size="sm"
+              variant="outline"
             >
               {watch ? 'Stop watching' : 'Watch for 24 hours'}
             </Button>
             {!watch && (
               <Button
                 className="ml-2"
-                size="sm"
-                variant="outline"
                 disabled={busy || !enabled}
                 onClick={() => send('watch_continuous', model)}
+                size="sm"
+                variant="outline"
               >
                 Watch until stopped
               </Button>
@@ -780,10 +813,10 @@ function LifeView() {
                 {encoding.pending} · Active or uncertain {encoding.uncertain}
               </p>
               <Button
-                size="sm"
                 disabled={busy}
-                variant="outline"
                 onClick={() => send(encoding.durable ? 'volatile' : 'durable')}
+                size="sm"
+                variant="outline"
               >
                 {encoding.durable ? 'Disable recovery' : 'Enable recovery'}
               </Button>
@@ -793,13 +826,13 @@ function LifeView() {
                 permissions remain active. Ratings in Brain, review counts and your other scheduled jobs are preserved.
               </p>
               <Button
-                size="sm"
-                variant="outline"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm === 'clear') send('clear')
+                  if (confirm === 'clear') {send('clear')}
                   setConfirm(confirm === 'clear' ? '' : 'clear')
                 }}
+                size="sm"
+                variant="outline"
               >
                 {confirm === 'clear' ? 'Confirm clear' : 'Clear drafts and events'}
               </Button>

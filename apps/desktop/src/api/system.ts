@@ -329,6 +329,7 @@ export async function previewLocalSpeech(audio: Blob, owner: ResolvedOwner) {
     reader.onerror = () => reject(reader.error)
     reader.readAsDataURL(audio)
   })
+
   return pulseApiAs<{ available: boolean; transcript?: string; silence_ms?: number }>(owner, {
     path: '/api/audio/transcribe-preview',
     method: 'POST',
