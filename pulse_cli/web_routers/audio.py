@@ -80,6 +80,31 @@ def _audio_extension_for_mime(mime_type: str) -> str:
     return _AUDIO_MIME_EXTENSIONS.get(normalized, ".webm")
 
 
+@router.post("/api/audio/transcribe-preview")
+async def preview_speech(payload: AudioTranscriptionRequest, profile: Optional[str] = None):
+    """Never route a rolling microphone preview to a cloud provider."""
+    from tools import qwen_asr, transcription_tools as stt
+
+    def enabled():
+        cfg = stt._load_stt_config()
+        return stt.is_stt_enabled(cfg) and qwen_asr.selected(cfg) and qwen_asr.ready()
+
+    if not await _run_config_scoped(profile, enabled):
+        return {"available": False}
+    encoded = payload.data_url.partition(",")[2]
+    if not encoded or len(encoded) > 3_000_000:
+        raise HTTPException(status_code=400, detail="Invalid preview size")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid preview audio")
+    with tempfile.NamedTemporaryFile(suffix=".webm") as audio:
+        audio.write(data)
+        audio.flush()
+        result = await asyncio.to_thread(qwen_asr.request, audio.name)
+    return {"available": True, "transcript": result["transcript"], "silence_ms": result["silence_ms"]}
+
+
 @router.post("/api/audio/transcribe")
 async def transcribe_audio_upload(
     payload: AudioTranscriptionRequest, profile: Optional[str] = None

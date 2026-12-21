@@ -321,3 +321,18 @@ export function runDebugShare(): Promise<DebugShareResponse> {
     timeoutMs: 120_000
   })
 }
+
+export async function previewLocalSpeech(audio: Blob, owner: ResolvedOwner) {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(audio)
+  })
+  return pulseApiAs<{ available: boolean; transcript?: string; silence_ms?: number }>(owner, {
+    path: '/api/audio/transcribe-preview',
+    method: 'POST',
+    body: { data_url: dataUrl },
+    timeoutMs: 12_000
+  })
+}

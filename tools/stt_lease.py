@@ -55,6 +55,16 @@ def warm_stt_provider(
         stt_config = transcription_tools._load_stt_config()
     name = (provider or transcription_tools._recording_provider(stt_config) or "").lower().strip()
     result: Dict[str, Any] = {"provider": name, "warmed": False, "action": "noop"}
+    if name == "qwen3_asr":
+        from tools import qwen_asr
+        try:
+            if not qwen_asr.ready():
+                qwen_asr.start_setup()
+                return dict(result, action="preparing")
+            qwen_asr.request()
+            return dict(result, warmed=True, action="loaded")
+        except Exception as exc:
+            return dict(result, action="error", error=str(exc))
     if name not in {"local", "local_command"}:
         return result
     if name == "local_command":

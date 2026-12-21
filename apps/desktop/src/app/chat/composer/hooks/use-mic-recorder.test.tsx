@@ -188,3 +188,27 @@ describe('useMicRecorder level meter', () => {
     expect(recording).toMatchObject({ meterFailed: false })
   })
 })
+
+it('keeps previews single-flight and discards late text after cancellation', async () => {
+  const { result } = renderHook(() => useMicRecorder(copy))
+  const pending = deferred()
+  const preview = vi.fn(async () => {
+    await pending.promise
+    return { available: true, transcript: 'unfinished' }
+  })
+  const onPreview = vi.fn()
+  const start = vi.spyOn(FakeMediaRecorder.prototype, 'start')
+  try {
+    await act(async () => { await result.current.handle.start({ preview, onPreview }) })
+    const recorder = start.mock.instances[0] as FakeMediaRecorder
+    recorder.ondataavailable?.({ data: new Blob(['header']) })
+    recorder.ondataavailable?.({ data: new Blob(['more']) })
+    expect(preview).toHaveBeenCalledTimes(1)
+    act(() => result.current.handle.cancel())
+    pending.resolve()
+    await flush()
+    expect(onPreview).not.toHaveBeenCalled()
+  } finally {
+    start.mockRestore()
+  }
+})

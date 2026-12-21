@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { previewLocalSpeech } from '@/api/system'
 import { ownerCommand } from '@/app/life/owner-command'
 import { useI18n } from '@/i18n'
 import { IncrementalSpeechSentenceBuffer } from '@/lib/speech-text'
@@ -102,6 +103,7 @@ export function useVoiceConversation({
   const { connectionId: ownerConnectionId, profile: ownerProfile } = useComposerScope()
   const ownerRef = useRef({ connectionId: ownerConnectionId, profile: ownerProfile })
   ownerRef.current = { connectionId: ownerConnectionId, profile: ownerProfile }
+  const [previewText, setPreviewText] = useState('')
   const [status, setStatus] = useState<ConversationStatus>('idle')
   const [muted, setMuted] = useState(false)
   const turnTimeoutRef = useRef<number | null>(null)
@@ -404,7 +406,13 @@ export function useVoiceConversation({
       // `silenceMs` honours `voice.silence_duration` (seeded by usePULSEConfig): only a
       // user-set value overrides the desktop's tuned 1.25 s hold, which every turn sits
       // through as dead air.
+      setPreviewText('')
+      const owner = conversation.owner
       await handle.start({
+        ...(!owner.connectionId || owner.connectionId === 'local' ? {
+          preview: (audio: Blob) => previewLocalSpeech(audio, owner),
+          onPreview: setPreviewText
+        } : {}),
         silenceLevel: 0.075,
         silenceMs: $voiceSilenceMs.get(),
         idleSilenceMs: 12_000,
@@ -1144,5 +1152,6 @@ export function useVoiceConversation({
     wasEnabledRef.current = enabled
   }, [enabled, end, start])
 
-  return { end, level, muted, start, status, stopTurn, toggleMute }
+  return { end, level, muted, start, status, stopTurn, toggleMute,
+    previewText: status === 'listening' && !muted ? previewText : '' }
 }

@@ -1494,7 +1494,11 @@ def check_voice_requirements() -> Dict[str, Any]:
     stt_enabled = is_stt_enabled(stt_config)
     stt_provider = _get_provider(stt_config)
     stt_label = None  # "OK (...)" once a native / command / plugin provider resolves
-    if stt_provider in _NATIVE_STT_LABELS:
+    if stt_provider == "qwen3_asr":
+        from tools import qwen_asr
+        if qwen_asr.ready():
+            stt_label = "OK (local Qwen3-ASR + Silero VAD)"
+    elif stt_provider in _NATIVE_STT_LABELS:
         stt_label = f"OK ({_NATIVE_STT_LABELS[stt_provider]})"
     elif stt_enabled and _resolve_command_stt_provider_config(stt_provider, stt_config) is not None:
         stt_label = f"OK (command: {stt_provider})"
@@ -1511,6 +1515,7 @@ def check_voice_requirements() -> Dict[str, Any]:
         else f"Audio capture: MISSING ({_audio_unavailable_reason()})",
         "STT provider: DISABLED in config (stt.enabled: false)" if not stt_enabled
         else f"STT provider: {stt_label}" if stt_label
+        else "STT provider: Qwen3-ASR setup pending" if stt_provider == "qwen3_asr"
         else ("STT provider: MISSING (run `pulse tools` and configure "
               "Speech-to-Text: Local Whisper or a cloud provider)"),
     ]

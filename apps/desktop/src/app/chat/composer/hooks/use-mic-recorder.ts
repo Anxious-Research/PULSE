@@ -8,6 +8,8 @@ export interface MicRecorderOptions {
   onLevel?: (level: number) => void
   onError?: (error: Error) => void
   onSilence?: () => void
+  preview?: (audio: Blob) => Promise<{ available: boolean; transcript?: string; silence_ms?: number }>
+  onPreview?: (text: string) => void
   /** The level meter died (AudioContext device/renderer error). Recording
    *  goes on, but silence detection and `heardSpeech` are blind from here. */
   onMeterFailure?: () => void
@@ -280,9 +282,33 @@ export function useMicRecorder(copy: MicRecorderErrorCopy): {
     silenceStartedAtRef.current = null
     startedAtRef.current = Date.now()
 
+    // Keep the WebM header and all clusters for the final turn. At most
+    // one provisional decode in flight, dropping ticks instead of queuing.
+    let previewBusy = false
+    let previewEnabled = Boolean(options.preview)
     recorder.ondataavailable = event => {
       if (event.data.size > 0) {
         chunksRef.current.push(event.data)
+        if (!previewEnabled || previewBusy || !options.preview || recorder.state !== 'recording') return
+        const audio = new Blob(chunksRef.current, { type: recorder.mimeType || mimeType || 'audio/webm' })
+        if (audio.size > 2_000_000) return
+        previewBusy = true
+        const count = chunksRef.current.length
+        void options.preview(audio).then(result => {
+          if (recorderRef.current !== recorder || recorder.state !== 'recording' || silenceTriggeredRef.current) return
+          previewEnabled = result.available
+          if (!result.transcript) return
+          heardSpeechRef.current = true
+          options.onPreview?.(result.transcript)
+          // A stale snapshot must never cut off newly resumed speech.
+          if (count === chunksRef.current.length && silenceStartedAtRef.current !== null &&
+              (result.silence_ms ?? 0) >= (options.silenceMs ?? 1250) && options.onSilence) {
+            silenceTriggeredRef.current = true
+            options.onSilence()
+          }
+        }).catch(() => {
+          // Older gateways and incomplete WebM clusters still get the final recording.
+        }).finally(() => { previewBusy = false })
       }
     }
 
@@ -322,7 +348,8 @@ export function useMicRecorder(copy: MicRecorderErrorCopy): {
       resolver?.(null)
     }
 
-    recorder.start()
+    if (options.preview) recorder.start(800)
+    else recorder.start()
     setRecording(true)
     startMeter(stream, options)
   }

@@ -37,11 +37,15 @@ def _run():
             raw = read_raw_config()
             stt = cfg.get("stt") or {}
             tts = cfg.get("tts") or {}
-            if stt.get("enabled", True) and stt.get("provider", "local") == "local" and not stt.get("use_gateway"):
+            if stt.get("enabled", True) and stt.get("provider", "local") in ("local", "qwen3_asr") and not stt.get("use_gateway"):
                 try:
-                    _whisper((stt.get("local") or {}).get("model", "tiny"))
+                    from tools import qwen_asr
+                    if qwen_asr.selected(stt):
+                        qwen_asr.start_setup()
+                    else:
+                        _whisper((stt.get("local") or {}).get("model", "tiny"))
                 except Exception:
-                    log.warning("Whisper setup failed, will retry next launch", exc_info=True)
+                    log.warning("Local speech setup failed, will retry next launch", exc_info=True)
             saved = raw.get("tts") or {}
             if (tts.get("provider") in ("edge", "kokoro_82m") and not tts.get("use_gateway")
                     and saved.get("provider") in (None, "kokoro_82m")):

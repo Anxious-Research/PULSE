@@ -1337,6 +1337,11 @@ export function ChatBar({
               5px transparent grab margin — so both strips carry the same inset
               and share one left edge with it. */}
           <div className={cn(composerFloatingStrip, 'px-[5px] pb-1.5 empty:hidden')}>
+            {voiceConversationActive && conversation.previewText && (
+              <div className="line-clamp-3 px-3 py-2 text-sm text-foreground/80" aria-live="polite">
+                {conversation.previewText}
+              </div>
+            )}
             <ActionBadges sessionId={statusSessionId} />
             <SuggestionPills sessionId={statusSessionId} />
             <OnboardingSkip />

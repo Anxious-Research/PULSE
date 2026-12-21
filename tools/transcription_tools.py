@@ -131,7 +131,7 @@ def _has_openai_audio_backend() -> bool:
 
 def _is_local_stt_provider(provider: str, stt_config: Dict[str, Any]) -> bool:
     """Whether *provider* is exempt from PULSE's remote upload cap."""
-    return (provider or "").lower().strip() in {"local", "local_command", "macos"}
+    return (provider or "").lower().strip() in {"local", "local_command", "macos", "qwen3_asr"}
 
 
 # ---- Provider resolution ------------------------------------------------
@@ -259,6 +259,9 @@ def _get_provider(stt_config: dict) -> str:
     fallback); otherwise auto-detect local > groq > openai > mistral > xai > elevenlabs > deepinfra."""
     if not is_stt_enabled(stt_config):
         return "none"
+    from tools import qwen_asr
+    if qwen_asr.selected(stt_config):
+        return "qwen3_asr"
     explicit = "provider" in stt_config
     provider = stt_config.get("provider", DEFAULT_PROVIDER)
     # The managed "PULSE Subscription" selection is the OpenAI backend routed via the managed gateway.
@@ -445,6 +448,17 @@ def _transcribe_prepared_audio(
     if not is_stt_enabled(stt_config):
         return _error_result("STT is disabled in config.yaml (stt.enabled: false).")
     provider = _recording_provider(stt_config)
+    if provider == "qwen3_asr":
+        from tools import qwen_asr
+        try:
+            if not qwen_asr.ready():
+                qwen_asr.start_setup()
+                raise RuntimeError("Preparing local speech. Please retry shortly.")
+            return qwen_asr.request(file_path)
+        except Exception as exc:
+            if _HAS_FASTER_WHISPER and stt_config.get("provider") != "qwen3_asr":
+                return _transcribe_local(file_path, "tiny")
+            return _error_result(str(exc), provider=provider)
     with ExitStack() as cleanup:
         if not _is_local_stt_provider(provider, stt_config):
             error = _validate_audio_file_size(Path(file_path))

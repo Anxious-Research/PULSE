@@ -6,9 +6,9 @@ PULSE checks ~/.local/share/pulse-kokoro first and then tts/kokoro/venv in the P
 
 ## Automatic desktop setup
 
-On Apple Silicon, the first desktop launch after install or update starts setup in the background. Leave PULSE open with internet access. The app uses uv to create an isolated Python 3.12 environment and downloads the public Kokoro model and Hindi voice from Hugging Face. Local Whisper Tiny downloads separately. These files are stored outside the app and reused on updates.
+On Apple Silicon, the first desktop launch after install or update starts setup in the background. Leave PULSE open with internet access. The app uses uv to create an isolated Python 3.12 environment and downloads the public Kokoro model and Hindi voice from Hugging Face. Local Qwen3-ASR downloads separately for the default desktop voice conversation. These files are stored outside the app and reused on updates.
 
-A saved provider takes priority. Selecting another voice provider skips Kokoro setup. Disabling STT or choosing a different transcription provider skips Whisper setup. Automatic setup respects security.allow_lazy_installs and HF_HUB_OFFLINE. If setup fails, the next launch retries. While Kokoro is downloading, the existing voice provider remains available.
+A saved provider takes priority. Selecting another voice provider skips Kokoro setup. Disabling STT or choosing a different transcription provider skips Qwen setup. Automatic setup respects security.allow_lazy_installs and HF_HUB_OFFLINE. If setup fails, the next launch retries. While Kokoro is downloading, the existing voice provider remains available.
 
 ## Manual setup with uv
 
@@ -25,4 +25,8 @@ Restart PULSE. Select Kokoro-82M in voice settings to replace a saved provider. 
 
 ## Speech input
 
-Select local Whisper for microphone transcription. On Mac the default local model is tiny with automatic language detection. First use may require a download. For short Hindi phrases, try a Hindi language hint and a larger multilingual model if accuracy is poor. Microphone permission is separate from speech playback.
+On Apple Silicon Desktop, automatic STT and the legacy local Tiny default use Qwen3-ASR 0.6B (4-bit MLX) and Silero VAD. No language selection or speech API key is required. The microphone uses the existing macOS desktop capture path with echo cancellation and noise suppression. Allow microphone access when prompted.
+
+The first setup needs internet for the isolated Python runtime and about 708 MB of model weights. The local speech worker stays loaded across turns. A missing runtime triggers another setup attempt on microphone activation. Existing explicit remote providers, macOS Dictation and larger local Whisper selections are preserved. The connected chat gateway receives the final submitted text.
+
+In local conversation mode, provisional text comes from rolling WebM snapshots. Only the final transcript is submitted. Silence ends a turn and the existing interruption setting controls speaking over a reply. Preview decoding is skipped when busy. Older backends and unsupported formats keep final transcription. Test with a short English phrase, a Hindi phrase, a mixed-language project request, silence, and a spoken interruption during playback.
