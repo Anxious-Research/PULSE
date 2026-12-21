@@ -235,11 +235,56 @@ def _live_progress(name: str):
     return report
 
 
+def _prefetch_tools(operation, names):
+    """Fill independent archive cache entries under the existing install lock.
+
+    Only downloads run concurrently. Keep extraction, dependency ordering,
+    verification, launcher publication and facts updates on the main thread.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = operation.lock()
+    lock = _lockfile()
+    target = current_target()
+    jobs = {}
+    for name in names:
+        package = get_package(name)
+        if getattr(package, "pin_only", False):
+            continue
+        artifacts = lock.artifacts(name, target)
+        if not artifacts or store.entry(package.store_entry(lock.version(name), target)).exists():
+            continue
+        for artifact in artifacts:
+            digest = artifact["sha256"]
+            if not store.entry(f"fetch-{digest}").exists():
+                jobs.setdefault(digest, (name, artifact))
+    if len(jobs) < 2:
+        return
+
+    def fetch(job):
+        name, artifact = job
+        print(f"  {name}: connecting…", flush=True)
+        progress = _live_progress(name)
+        with store.scratch() as scratch:
+            store.fetch_many([artifact], scratch,
+                             progress=lambda done, total, _: progress("download", done, total, ""))
+        progress.finish()
+
+    with ThreadPoolExecutor(max_workers=3, thread_name_prefix="pulse-prefetch") as pool:
+        list(pool.map(fetch, jobs.values()))
+
+
 def _install_names(names: list[str], target: str | None = None, *, verify: bool = True) -> int:
     from pm.install import _install_operation
 
     failed = 0
     with _install_operation() as operation:
+        if target is None and len(names) > 1 and "venv" not in names and "python" in names:
+            try:
+                _prefetch_tools(operation, names)
+            except Exception as exc:
+                # ensure() below retains the ordinary per-package errors and resume path.
+                print(f"Parallel download interrupted ({type(exc).__name__}), continuing in order", flush=True)
         for name in names:
             progress = _live_progress(name)
             try:

@@ -27,6 +27,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import logging
 import threading
 import time
@@ -65,7 +66,26 @@ class _HttpsRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_OPENER = urllib.request.build_opener(_HttpsRedirectHandler())
+def _connect(address, timeout, source_address=None):
+    # socket.create_connection tries each resolved address in turn. A dead
+    # CDN address must not consume the full body timeout on every request.
+    sock = socket.create_connection(address, min(timeout, 5), source_address)
+    sock.settimeout(timeout)
+    return sock
+
+
+class _AssetConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = _connect
+
+
+class _AssetHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_AssetConnection, req, context=self._context)
+
+
+_OPENER = urllib.request.build_opener(_HttpsRedirectHandler(), _AssetHandler())
 
 
 class DownloadError(RuntimeError):
@@ -237,7 +257,8 @@ class Download:
     ``run()`` raises :class:`DownloadPaused` and preserves resumable bytes.
     """
 
-    CONNECTIONS = 8
+    # With three bootstrap archives in flight, bound the burst to 12 sockets.
+    CONNECTIONS = 4
 
     def __init__(
         self,
@@ -290,7 +311,13 @@ class Download:
             self._check_pause()
             key = str(source.dest)
             failures[key] = []
-            if _existing_dest_ok(source):
+            existing = _existing_dest_ok(source)
+            if len(self.sources) == 1 and not existing:
+                # No aggregate size to plan. _transfer probes under the
+                # partial lock and reports the total before fetching bytes.
+                remote = _Remote(0, False)
+                covered = []
+            elif existing:
                 remote = _Remote(source.dest.stat().st_size, False)
                 covered = [(0, remote.total)]
             else:

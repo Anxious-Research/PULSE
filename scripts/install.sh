@@ -283,7 +283,7 @@ ensure_uv() {
         mkdir -p "$_tmp"
         local _fetched_from="$UV_PIN_URL"
         # Only network availability failures permit trying identical mirrored bytes.
-        if curl -LsSf "$UV_PIN_URL" -o "$_tmp/uv.tar.gz"; then
+        if curl -LsSf --connect-timeout 15 --retry 2 "$UV_PIN_URL" -o "$_tmp/uv.tar.gz"; then
             :
         else
             local _curl_status=$?
@@ -291,7 +291,7 @@ ensure_uv() {
                 5|6|7|18|22|28|52|55|56) ;;
                 *) rm -rf "$_tmp"; fail "failed to download pinned uv from $UV_PIN_URL (curl $_curl_status)" ;;
             esac
-            if [ -n "${UV_PIN_MIRROR:-}" ] && curl -LsSf "$UV_PIN_MIRROR" -o "$_tmp/uv.tar.gz"; then
+            if [ -n "${UV_PIN_MIRROR:-}" ] && curl -LsSf --connect-timeout 15 --retry 2 "$UV_PIN_MIRROR" -o "$_tmp/uv.tar.gz"; then
                 _fetched_from="$UV_PIN_MIRROR"
             else
                 rm -rf "$_tmp"

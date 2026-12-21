@@ -111,3 +111,56 @@ def test_only_availability_failures_can_use_a_mirror(tmp_path, dl_server, monkey
         assert not (tmp_path / "tool").exists()
         assert not waits
         assert url(dl_server, "/mirror") not in requests
+
+
+def test_single_asset_probes_once(tmp_path, dl_server, monkeypatch):
+    data = b"pinned"
+    RangeHandler.payloads = {"/asset": data}
+    original = RangeHandler.do_GET
+    requests = []
+
+    def count(handler):
+        requests.append(handler.headers.get("Range"))
+        original(handler)
+
+    monkeypatch.setattr(RangeHandler, "do_GET", count)
+    source = Source(url(dl_server, "/asset"), tmp_path / "asset", hashlib.sha256(data).hexdigest())
+    Download([source], partials_dir=tmp_path / "parts").run()
+    assert requests.count("bytes=0-0") == 1
+    assert source.dest.read_bytes() == data
+
+
+def test_connect_limits_each_address_and_preserves_body_timeout(monkeypatch):
+    from unittest.mock import Mock
+    from pm import downloader
+    connect = Mock()
+    monkeypatch.setattr(downloader.socket, "create_connection", connect)
+    conn = downloader._AssetConnection("example.org", timeout=120)
+    sock = conn._create_connection(("example.org", 443), 120, None)
+    connect.assert_called_once_with(("example.org", 443), 5, None)
+    sock.settimeout.assert_called_once_with(120)
+
+
+def test_prefetch_overlaps_and_skips_cached_archives(tmp_path, monkeypatch):
+    import threading
+    from unittest.mock import Mock
+    from pm import cli
+    from pm.store import Store
+
+    monkeypatch.setattr(cli, "current_target", lambda: "darwin-arm64")
+    store = Store(tmp_path)
+    operation = Mock()
+    operation.lock.return_value = store
+    barrier = threading.Barrier(3, timeout=5)
+    seen = []
+
+    def fetch(artifacts, scratch, progress):
+        digest = artifacts[0]["sha256"]
+        barrier.wait()
+        seen.append(digest)
+        store.entry(f"fetch-{digest}").mkdir()
+
+    monkeypatch.setattr(store, "fetch_many", fetch)
+    for _ in range(2):
+        cli._prefetch_tools(operation, ["python", "ripgrep", "npm", "npm"])
+    assert len(seen) == len(set(seen)) == 3
