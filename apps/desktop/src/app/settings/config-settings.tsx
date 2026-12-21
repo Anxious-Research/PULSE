@@ -4,6 +4,7 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
+import { SpeechDownload, voiceLabels } from './speech-download'
 import { getSpeechStatus } from '@/api/system'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -109,6 +110,8 @@ function ConfigSettingsInner({
   // The editable draft is local (debounced autosave watches it), but it's seeded
   // from — and saved back through — the shared config cache, so edits are visible
   // in the MCP/model surfaces and reopening the page doesn't reload-flash.
+  const [speechDraft, setSpeechDraft] = useState<Record<string, string>>({})
+  useEffect(() => setSpeechDraft({}), [scopeProfile, activeSectionId, subpage])
   const [config, setConfig] = useState<PULSEConfigRecord | null>(null)
 
   const {
@@ -445,7 +448,29 @@ function ConfigSettingsInner({
     return <SettingsSkeleton sections={[{ rows: 6 }]} />
   }
 
-  const visibleFields = activeSectionId === 'voice' ? fields.filter(([key]) => voiceFieldVisible(key, config) && !(qwen && key === 'stt.local.language')) : fields
+  // Preview local choices without breaking the currently working voice during a download.
+  const preview = Object.entries(speechDraft).reduce(
+    (next, [key, value]) => setNested(next, key, value), config
+  )
+  const selectSetting = (key: string, value: unknown) => {
+    if (key === 'stt.local.model' || key.startsWith('tts.kokoro_82m.') ||
+        key.startsWith('tts.chatterbox.') ||
+        (key === 'tts.provider' && ['kokoro_82m', 'chatterbox'].includes(String(value)))) {
+      setSpeechDraft(prev => ({ ...prev, [key]: String(value) }))
+      return
+    }
+    if (key === 'tts.provider' || key === 'stt.provider') setSpeechDraft({})
+    updateConfig(setNested(config, key, value))
+  }
+  const applySpeech = Object.keys(speechDraft).length ? () => {
+    updateConfig(preview)
+    setSpeechDraft({})
+  } : undefined
+  const localModel = String(getNested(preview, 'stt.local.model') || 'tiny')
+  const showQwen = speech?.qwen_default ? localModel === 'tiny' : qwen
+  const visibleFields = activeSectionId === 'voice'
+    ? fields.filter(([key]) => voiceFieldVisible(key, preview) && !(showQwen && key === 'stt.local.language'))
+    : fields
 
   const showEmptyState =
     visibleFields.length === 0 &&
@@ -502,7 +527,14 @@ function ConfigSettingsInner({
             <div className="scroll-mt-6 rounded-lg" id={`setting-field-${key}`} key={key}>
               <ConfigField
                 descriptionExtra={
-                  key === 'memory.provider' && isExternalMemoryProvider(getNested(config, key)) ? (
+                  key === 'tts.kokoro_82m.voice' ? (
+                    <SpeechDownload model="kokoro" voice={String(getNested(preview, key) || 'hf_alpha')} apply={applySpeech} />
+                  ) : key === 'tts.chatterbox.voice' ? (
+                    <SpeechDownload model={String(getNested(preview, 'tts.chatterbox.model') || 'multilingual')}
+                      voice={String(getNested(preview, key) || 'hm_omega')} apply={applySpeech} />
+                  ) : key === 'stt.local.model' && speech ? (
+                    <SpeechDownload model={showQwen ? 'qwen' : localModel} apply={applySpeech} />
+                  ) : key === 'memory.provider' && isExternalMemoryProvider(getNested(config, key)) ? (
                     <MemoryConnect profile={scopeProfile} provider={String(getNested(config, key))} />
                   ) : undefined
                 }
@@ -511,18 +543,16 @@ function ConfigSettingsInner({
                     ? enumOptionsFor(key, getNested(config, key), config, elevenLabsVoiceOptions ?? undefined)
                     : enumOptionsFor(key, getNested(config, key), config)
                 }
-                onChange={value => updateConfig(setNested(config, key, value))}
+                onChange={value => selectSetting(key, value)}
                 optionLabels={key === 'tts.elevenlabs.voice_id' ? elevenLabsVoiceLabels :
+                  key === 'tts.kokoro_82m.voice' || key === 'tts.chatterbox.voice' ? voiceLabels :
+                  key === 'tts.chatterbox.model' ? { multilingual: 'Multilingual · 2.71 GB', turbo: 'Turbo · English only · 415 MB' } :
                   key === 'stt.local.model' && speech?.qwen_default ? { tiny: 'Qwen3-ASR 0.6B' } : undefined}
-                descriptionOverride={key === 'stt.local.model' && qwen ? (
-                  speech.state === 'ready' ? 'Ready on this Mac · Automatic language detection' :
-                  speech.state === 'failed' ? 'Setup failed. Check your connection and try the microphone again.' :
-                  speech.state === 'preparing' ? 'Preparing local speech · 708 MB download. Keep PULSE open.' :
-                  'Local speech setup pending. Use the microphone to start.'
-                ) : undefined}
+                descriptionOverride={key === 'stt.local.model' && showQwen ? 'Automatic Hindi and English · 708 MB' :
+                  key === 'tts.chatterbox.voice' ? 'Synthetic Kokoro reference voice' : undefined}
                 schema={field}
                 schemaKey={key}
-                value={getNested(config, key)}
+                value={getNested(preview, key)}
               />
               {key === 'memory.provider' && isExternalMemoryProvider(getNested(config, key)) ? (
                 <ProviderConfigPanel

@@ -401,3 +401,16 @@ def test_desktop_speech_status_tracks_download_without_install(client, monkeypat
         "provider": "qwen3_asr", "qwen_default": True, "state": "preparing"}
     monkeypatch.setattr(qwen_asr, "ready", lambda: True)
     assert client.get("/api/audio/stt-status").json()["state"] == "ready"
+
+
+def test_voice_assets_routes(client, monkeypatch):
+    from tools import voice_assets
+
+    monkeypatch.setattr(voice_assets, "model_ready", lambda m: True)
+    monkeypatch.setattr(voice_assets, "voice_ready", lambda v: v == "hm_omega")
+    monkeypatch.setattr(voice_assets, "download", lambda *args: pytest.fail("unexpected download"))
+    url = "/api/audio/assets/kokoro/"
+    assert client.get(url + "hm_omega").json()["state"] == "ready"
+    assert client.get(url + "hm_psi").json()["state"] == "missing"
+    assert client.post(url + "hm_omega").json()["state"] == "ready"
+    assert client.post(url + "unknown").status_code == 400

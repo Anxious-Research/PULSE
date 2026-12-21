@@ -253,7 +253,7 @@ export function useMicRecorder(copy: MicRecorderErrorCopy): {
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true }
+        audio: { autoGainControl: false, echoCancellation: true, noiseSuppression: true }
       })
     } catch (error) {
       throw micError(error, copy)

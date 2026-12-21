@@ -30,22 +30,38 @@ def detect(vad, samples):
     for start in range(0, len(samples), 512):
         score, state = vad.run(None, {"input": padded[None, start:start+576],
                                       "state": state, "sr": np.array(16000, dtype=np.int64)})
-        if score.item() > 0.5:
+        if score.item() > 0.65:
             # A new phrase can switch languages. Re-detect instead of
             # forcing the second phrase into the first phrase's script.
             if last is not None and start - last >= 6400:
-                if voiced >= 2:
+                if voiced >= 5:
                     spans.append((first, last))
                 voiced = 0
             if not voiced:
                 first = start
             voiced += 1
             last = start + 512
-    if voiced >= 2:
+    if voiced >= 5:
         spans.append((first, last))
     if not spans:
         return [], 0
     return [samples[max(0, a-3200):b+3200] for a, b in spans], max(0, len(samples)-spans[-1][1])//16
+
+
+def transcribe(model, audio, limit):
+    # Leave English and code-switching intact. Retry unexpected scripts once.
+    def supported(text):
+        return all(not c.isalpha() or c.isascii() or "ऀ" <= c <= "ॿ" for c in text)
+
+    result = model.generate(audio, max_tokens=limit)
+    languages = result.language or []
+    if isinstance(languages, str):
+        languages = [languages]
+    if not supported(result.text) or any(
+        lang and lang.lower() not in ("hindi", "english", "en", "hi") for lang in languages
+    ):
+        result = model.generate(audio, max_tokens=limit, language="Hindi")
+    return result.text.strip() if supported(result.text) else ""
 
 
 def serve():
@@ -67,8 +83,7 @@ def serve():
                 phrases, quiet = detect(vad, decode(path))
                 parts = []
                 for speech in phrases:
-                    result = model.generate(mx.array(speech), max_tokens=min(4096, 48 + len(speech)//1200))
-                    parts.append(result.text.strip())
+                    parts.append(transcribe(model, mx.array(speech), min(4096, 48 + len(speech)//1200)))
                 text = " ".join(parts).strip()
             print(json.dumps({"transcript": text, "silence_ms": quiet}), file=output, flush=True)
         except Exception as exc:

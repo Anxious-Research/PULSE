@@ -249,6 +249,7 @@ TOOL_CATEGORIES = {
                  [_key("MISTRAL_API_KEY", "Mistral API key", "https://console.mistral.ai/")], tts_provider="mistral"),
             _row("Google Gemini TTS", "preview", "30 prebuilt voices, controllable via prompts",
                  [_key("GEMINI_API_KEY", "Gemini API key", "https://aistudio.google.com/app/apikey")], tts_provider="gemini"),
+            _row("Chatterbox", "local", "Local MLX speech on Apple Silicon", tts_provider="chatterbox"),
             _row("Kokoro-82M", "local", "On-device speech with Hindi and English voices", tts_provider="kokoro_82m"),
             _row("AI4Bharat IndicF5", "local", "Requires IndicF5 setup and an authorised voice sample", tts_provider="indicf5"),
             _row("KittenTTS", "local · free", "Lightweight local ONNX TTS (~25MB), no API key", tts_provider="kittentts",

@@ -343,3 +343,11 @@ export function getSpeechStatus(profile?: string) {
     ...profileScoped(profile)
   })
 }
+
+export function speechAssets(model: string, voice: string, start = false) {
+  return pulseApi<{ state: string; model: boolean; voice: boolean; downloaded?: number; total?: number }>({
+    path: `/api/audio/assets/${encodeURIComponent(model)}/${encodeURIComponent(voice)}`,
+    method: start ? 'POST' : 'GET',
+    ...profileScoped()
+  })
+}

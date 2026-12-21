@@ -44,6 +44,8 @@ from tools.tts_tool_delivery import (
 from tools.tts_tool_providers import (
     _generate_edge_tts, _generate_elevenlabs, _generate_gemini_tts, _generate_minimax_tts,
     _generate_mistral_tts, _generate_xai_tts, _resolve_minimax_tts_runtime)
+from tools import chatterbox_voice
+from tools.chatterbox_voice import synthesize as _generate_chatterbox
 from tools import kokoro_voice
 from tools.kokoro_voice import synthesize as _generate_kokoro
 from tools.indicf5 import _generate_indicf5, available as _indicf5_available
@@ -165,13 +167,15 @@ _MEDIA_DIRECTIVE_RE = re.compile(r"media:\s*[`'\"*_]*(?:[`'\"]|[a-z]:[/\\]|~?/)"
 
 # Built-ins that emit Opus natively when asked for .ogg; the rest need ffmpeg for voice bubbles.
 _NATIVE_OPUS_PROVIDERS = frozenset({"openai", "elevenlabs", "mistral", "gemini"})
-_FFMPEG_OPUS_PROVIDERS = frozenset({"edge", "kokoro_82m", "indicf5", "neutts", "minimax", "xai", "kittentts", "piper"})
+_FFMPEG_OPUS_PROVIDERS = frozenset({"edge", "kokoro_82m", "chatterbox", "indicf5", "neutts", "minimax", "xai", "kittentts", "piper"})
 
 
 # --- Built-in provider dispatch ---
 # provider -> (availability predicate or None, log label, generator name, "package missing" error).
 # Predicates/generator names resolve module globals at call time so test monkeypatches apply.
 _BUILTIN_DISPATCH: Dict[str, tuple] = {
+    "chatterbox": (chatterbox_voice.ready, "Chatterbox", "_generate_chatterbox",
+                    "Download Chatterbox in Voice settings."),
     "kokoro_82m": (kokoro_voice.ready, "Kokoro-82M", "_generate_kokoro",
                    "Set up Kokoro-82M first. See docs/kokoro.md."),
     "indicf5": (lambda: _indicf5_available(), "IndicF5", "_generate_indicf5",
@@ -324,7 +328,7 @@ def _resolve_output_base(
         if command_provider_config is not None:
             ext = _get_command_tts_output_format(command_provider_config)
         else:
-            ext = "wav" if provider in {"kokoro_82m", "indicf5"} else "ogg" if want_opus and provider in _NATIVE_OPUS_PROVIDERS else "mp3"
+            ext = "wav" if provider in {"kokoro_82m", "chatterbox", "indicf5"} else "ogg" if want_opus and provider in _NATIVE_OPUS_PROVIDERS else "mp3"
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         file_path = Path(_default_output_dir()) / f"tts_{timestamp}.{ext}"
     file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -534,6 +538,7 @@ _BUILTIN_REQUIREMENTS: Dict[str, Callable[[], bool]] = {
     "mistral": lambda: _pm_extra_available("mistral") and bool(_resolve_provider_key("MISTRAL_API_KEY", "mistral")),
     "neutts": lambda: _check_neutts_available(),
     "kittentts": lambda: _check_kittentts_available(),
+    "chatterbox": chatterbox_voice.ready,
     "kokoro_82m": kokoro_voice.ready,
     "indicf5": lambda: _indicf5_available(),
     "piper": lambda: _check_piper_available()}

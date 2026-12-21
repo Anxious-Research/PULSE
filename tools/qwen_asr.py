@@ -54,7 +54,7 @@ def ready():
             "preprocessor_config.json", "model.safetensors")))
 
 
-def setup():
+def setup(*, runtime_only=False):
     global _retry_after
     from pm.install import lazy_installs_allowed
     if ready():
@@ -88,7 +88,8 @@ def setup():
             "mlx-audio==0.6.9", "onnxruntime==1.32.0", "av==19.0.2")
         run(uv, "pip", "install", "--python", python, "--no-deps",
             *(["--reinstall"] if "silero-vad" in missing else []), "silero-vad==6.2.0")
-        if ready():
+        if runtime_only or ready():
+            _retry_after = 0
             return
         weights = model / "model.safetensors"
         if weights.is_file() and weights.stat().st_size != 708236945:

@@ -18,6 +18,7 @@ describe('voiceProviderKeys', () => {
       'mistral',
       'gemini',
       'kokoro_82m',
+      'chatterbox',
       'indicf5',
       'kittentts',
       'piper',

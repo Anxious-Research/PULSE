@@ -10,6 +10,14 @@ On Apple Silicon, the first desktop launch after install or update starts setup 
 
 A saved provider takes priority. Selecting another voice provider skips Kokoro setup. Disabling STT or choosing a different transcription provider skips Qwen setup. Automatic setup respects security.allow_lazy_installs and HF_HUB_OFFLINE. If setup fails, the next launch retries. While Kokoro is downloading, the existing voice provider remains available.
 
+## Switch local speech models
+
+Open **Settings → Voice → Text to speech** and choose Kokoro or Chatterbox. Select a voice, choose **Download** if files are missing, then **Use now**. The previous selection stays active during a download. To change transcription, follow the same steps under **Speech to text**. Keep PULSE running until the download finishes. After an interrupted download, select the same option and retry.
+
+- Kokoro offers Hindi male voices Omega and Psi and female voices Alpha and Beta. Hindi and English presets use separate Hindi and English pronunciation rules while retaining the selected speaker. For best results, write Hindi in Devanagari and English in Latin script. Common Roman Hindi phrases are recognized using a small dictionary, so ambiguous words can be misread.
+- Chatterbox on Apple Silicon uses MLX. Multilingual v3 supports Hindi and English. Turbo 4-bit supports English only. The model downloads are about 2.71 GB and 415 MB respectively, plus a shared 495 MB speech tokenizer. The first installation also needs the MLX runtime and Kokoro. The speaker presets use synthetic Kokoro audio, without recording your voice. Generation runs locally in a separate process each time and can be slower than Kokoro.
+- Qwen3-ASR targets Hindi and English. An unexpected script or detected language triggers one Hindi retry. Very short words may be missed by the noise filter. Choose a different transcription engine for other languages.
+
 ## Manual setup with uv
 
 Run these commands in Terminal with network access and a new environment directory.

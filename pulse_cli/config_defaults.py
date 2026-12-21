@@ -1091,6 +1091,7 @@ DEFAULT_CONFIG = {
         # "edge" (free) | "elevenlabs" (premium) | "openai" | "xai" | "minimax" | "mistral" |
         # "gemini" | "deepinfra" | "neutts" (local) | "kittentts" (local) | "piper" (local)
         "provider": _speech_default(),
+        "chatterbox": {"model": "multilingual", "voice": "hm_omega"},
         "kokoro_82m": {"voice": "hf_alpha"},
         # Seconds a local engine (Piper, KittenTTS) stays loaded after the last speech toggle
         # turns off, so a quick re-activation (wake word, voice-chat restart) skips the reload.

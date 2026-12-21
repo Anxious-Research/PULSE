@@ -50,17 +50,30 @@ def _serve():
     import soundfile
     from kokoro import KPipeline
 
+    from misaki.espeak import EspeakG2P
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from speech_text import phrases
     pipeline = None
     language = None
     for line in sys.stdin:
         try:
             text, voice, speed, path = json.loads(line)
-            if language != voice[0]:
-                pipeline = KPipeline(lang_code=voice[0], repo_id="hexgrad/Kokoro-82M", device="cpu")
-                language = voice[0]
+            code = "h" if voice[0] in "abh" else voice[0]
+            if language != code:
+                pipeline = KPipeline(lang_code=code, repo_id="hexgrad/Kokoro-82M", device="cpu")
+                language = code
             if text:
                 parts = []
-                for _, _, audio in pipeline(text, voice=voice, speed=speed):
+                if code == "h":
+                    english = EspeakG2P("en-gb" if voice[0] in "bh" else "en-us")
+                    sounds = " ".join((pipeline.g2p if lang == "hi" else english)(part)[0]
+                                      for lang, part in phrases(text))
+                    import textwrap
+                    chunks = (result for chunk in textwrap.wrap(sounds, width=490)
+                              for result in pipeline.generate_from_tokens(chunk, voice=voice, speed=speed))
+                else:
+                    chunks = pipeline(text, voice=voice, speed=speed)
+                for _, _, audio in chunks:
                     if audio is None:
                         continue
                     if parts:

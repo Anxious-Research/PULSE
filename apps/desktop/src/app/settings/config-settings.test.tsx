@@ -154,6 +154,7 @@ describe('ConfigSettings autosave', () => {
 })
 
 vi.mock('@/api/system', () => ({
+  speechAssets: async () => ({ state: 'ready', model: true, voice: true }),
   getSpeechStatus: async () => ({ provider: 'qwen3_asr', qwen_default: true, state: 'ready' })
 }))
 
@@ -163,4 +164,14 @@ it('shows the effective Qwen engine instead of the legacy Tiny value', async () 
   expect(await screen.findByText(/Ready on this Mac/)).not.toBeNull()
   expect(screen.getByText('Qwen3-ASR 0.6B')).not.toBeNull()
   expect(screen.queryByText('Tiny')).toBeNull()
+})
+
+it('shows both the active Chatterbox model and named male preset', async () => {
+  getPULSEConfigRecord.mockResolvedValue({
+    tts: { provider: 'chatterbox', chatterbox: { model: 'multilingual', voice: 'hm_omega' } }
+  })
+  renderConfigSettings('voice')
+  expect(await screen.findByText(/Omega · Male · Hindi/)).toBeTruthy()
+  expect(screen.getByText(/Multilingual · 2.71 GB/)).toBeTruthy()
+  expect(await screen.findByText(/Model and voice downloaded/)).toBeTruthy()
 })

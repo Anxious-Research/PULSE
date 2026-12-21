@@ -347,6 +347,9 @@ export const ENUM_OPTIONS: Record<string, string[]> = {
   // Text-to-speech backends — kept in sync with the built-in source of truth
   // (agent/tts_registry.py::_BUILTIN_NAMES / tools/tts_tool.py::
   // BUILTIN_TTS_PROVIDERS). 'xai' is Grok TTS.
+  'tts.kokoro_82m.voice': ['hf_alpha', 'hf_beta', 'hm_omega', 'hm_psi', 'af_alloy', 'af_aoede', 'af_bella', 'af_heart', 'af_jessica', 'af_kore', 'af_nicole', 'af_nova', 'af_river', 'af_sarah', 'af_sky', 'am_adam', 'am_echo', 'am_eric', 'am_fenrir', 'am_liam', 'am_michael', 'am_onyx', 'am_puck', 'am_santa', 'bf_alice', 'bf_emma', 'bf_isabella', 'bf_lily', 'bm_daniel', 'bm_fable', 'bm_george', 'bm_lewis', 'ef_dora', 'em_alex', 'em_santa', 'ff_siwis', 'if_sara', 'im_nicola', 'pf_dora', 'pm_alex', 'pm_santa'],
+  'tts.chatterbox.model': ['multilingual', 'turbo'],
+  'tts.chatterbox.voice': ['hm_omega', 'hm_psi', 'hf_alpha', 'hf_beta', 'am_michael', 'af_heart', 'bm_george', 'bf_emma'],
   'tts.provider': [
     'edge',
     'elevenlabs',
@@ -356,6 +359,7 @@ export const ENUM_OPTIONS: Record<string, string[]> = {
     'mistral',
     'gemini',
     'kokoro_82m',
+    'chatterbox',
     'indicf5',
     'neutts',
     'kittentts',
@@ -535,7 +539,7 @@ export const FIELD_LABELS: Record<string, string> = defineFieldCopy({
       model: 'Gemini TTS Model',
       voice: 'Gemini Voice'
     },
-    kokoro82m: { voice: 'Kokoro voice ID (hf_alpha for Hindi)' },
+    kokoro82m: { voice: 'Kokoro voice' },
     indicf5: {
       referenceAudio: 'Authorised reference WAV (full path)',
       referenceText: 'Words spoken in the reference recording'
@@ -818,6 +822,8 @@ export const SECTIONS: DesktopConfigSection[] = [
       'tts.gemini.model',
       'tts.gemini.voice',
       'tts.kokoro_82m.voice',
+      'tts.chatterbox.model',
+      'tts.chatterbox.voice',
       'tts.indicf5.reference_audio',
       'tts.indicf5.reference_text',
       'tts.neutts.model',

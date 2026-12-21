@@ -434,7 +434,7 @@ def _sync_sentence_to_pcm(text: str) -> tuple:
     """Synthesize *text* with the configured sync provider and return PCM."""
     from tools.tts_tool import _get_provider, _load_tts_config, text_to_speech_tool
 
-    local_wav = _get_provider(_load_tts_config()) in {"kokoro_82m", "indicf5"}
+    local_wav = _get_provider(_load_tts_config()) in {"kokoro_82m", "chatterbox", "indicf5"}
     fd, tmp_path = tempfile.mkstemp(suffix=".wav" if local_wav else ".mp3")
     os.close(fd)
     extra = None
@@ -502,6 +502,25 @@ def _ffmpeg_s16le_mono(path: str) -> tuple:
         stderr = (result.stderr or b"").decode("utf-8", "replace")[:200]
         raise RuntimeError(f"TTS audio decode failed: {stderr}")
     return result.stdout, 24000
+
+
+def _asset_status(model, voice, start=False):
+    from tools.voice_assets import status
+    try:
+        return status(model, voice, start)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/api/audio/assets/{model}/{voice}")
+def speech_assets(model: str, voice: str):
+    return _asset_status(model, voice)
+
+
+@router.post("/api/audio/assets/{model}/{voice}")
+def prepare_speech_assets(model: str, voice: str):
+    return _asset_status(model, voice, True)
+
 
 
 @router.get("/api/audio/stt-status")
